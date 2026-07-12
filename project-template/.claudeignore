@@ -1,0 +1,75 @@
+# Dependências
+node_modules/
+.pnpm-store/
+.npm/
+vendor/
+target/
+
+# Build / dist
+dist/
+build/
+out/
+.next/
+.nuxt/
+.vite/
+.turbo/
+
+# Variáveis de ambiente
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Cache
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Git
+.git/
+
+# Cobertura de testes
+coverage/
+.nyc_output/
+*.lcov
+
+# Banco local de dev
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+
+# Arquivos gerados
+src/generated/
+*.generated.*
+
+# Lockfiles grandes (manter, mas não carregar no contexto)
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+
+# Mídia pesada
+*.mp4
+*.mov
+*.zip
+*.tar.gz

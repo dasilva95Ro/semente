@@ -1,0 +1,18 @@
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+
+# Backups locais de teste
+*.bak
+
+# Defaults pessoais/corporativos do semente (o .example fica versionado)
+semente.defaults

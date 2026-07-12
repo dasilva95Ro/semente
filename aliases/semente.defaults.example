@@ -1,0 +1,31 @@
+# semente.defaults.example
+# Defaults pessoais/corporativos do semente.
+#
+# COMO USAR:
+#   1. Copie este arquivo para "semente.defaults" (no mesmo diretorio),
+#      ou para ~/.config/semente/semente.defaults (Linux/mac),
+#      ou para %APPDATA%\semente\semente.defaults (Windows).
+#   2. Preencha com seus valores.
+#
+# O arquivo "semente.defaults" e gitignored de proposito: mantem seus dados
+# (nome, dominio interno da empresa) fora do repositorio publico. Este .example
+# fica versionado apenas como referencia, com valores-placeholder genericos.
+#
+# Precedencia (o primeiro encontrado vence):
+#   1. $SEMENTE_DEFAULTS (caminho explicito)
+#   2. ~/.config/semente/semente.defaults  |  %APPDATA%\semente\semente.defaults
+#   3. <repo>/aliases/semente.defaults
+#
+# Formato: CHAVE="valor" (uma por linha; linhas com # sao comentarios).
+
+# Nome sugerido como default no prompt "Mantenedor".
+MAINTAINER_DEFAULT=""
+
+# Email sugerido como default no prompt "Email do mantenedor".
+MAINTAINER_EMAIL_DEFAULT=""
+
+# Preset opcional para a opcao "GitLab (interno/self-hosted)" do menu de plataforma.
+# Se preenchidos, aparecem como defaults; se vazios, o script pergunta.
+GITLAB_DOMAIN="gitlab.suaempresa.com.br"
+GITLAB_EMPRESA="Sua Empresa"
+GITLAB_GROUP_EXAMPLE="grupo/projetos"
