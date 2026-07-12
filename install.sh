@@ -3,7 +3,7 @@
 # Instalador one-liner do semente (Linux/macOS).
 #
 # Uso:
-#   curl -fsSL https://raw.githubusercontent.com/dasilva95Ro/semente/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/dasilva95Ro/Semente/main/install.sh | bash
 #
 # O que faz (idempotente):
 #   1. Clona (ou atualiza) o repo semente em ~/.local/share/semente
@@ -13,13 +13,13 @@
 #   5. Faz uma checagem final e informa o que deu certo / o que ajustar a mao
 #
 # Overrides (variaveis de ambiente):
-#   SEMENTE_REPO_URL  - URL do repo git (default: GitHub dasilva95Ro/semente)
+#   SEMENTE_REPO_URL  - URL do repo git (default: GitHub dasilva95Ro/Semente)
 #   SEMENTE_HOME      - diretorio de instalacao (default: ~/.local/share/semente)
 #   SEMENTE_FORCE=1   - em conflito, substitui arquivos existentes (com backup) sem perguntar
 
 set -euo pipefail
 
-REPO_URL="${SEMENTE_REPO_URL:-https://github.com/dasilva95Ro/semente.git}"
+REPO_URL="${SEMENTE_REPO_URL:-https://github.com/dasilva95Ro/Semente.git}"
 SEMENTE_HOME="${SEMENTE_HOME:-$HOME/.local/share/semente}"
 BIN_DIR="$HOME/.local/bin"
 CLAUDE_DIR="$HOME/.claude"
@@ -123,7 +123,7 @@ FAIL=0
 check() {  # check <descricao> <0=ok|1=falha>
     if [ "$2" -eq 0 ]; then echo -e "  ${GREEN}[ OK ]${NC} $1"; else echo -e "  ${RED}[FALHA]${NC} $1"; FAIL=1; fi
 }
-[ -d "$SEMENTE_HOME/project-template" ]; check "Repo clonado em $SEMENTE_HOME" $?
+[ -d "$SEMENTE_HOME/templates" ]; check "Repo clonado em $SEMENTE_HOME" $?
 [ -f "$CLAUDE_DIR/CLAUDE.md" ];          check "CLAUDE.md global em $CLAUDE_DIR" $?
 [ -x "$BIN_DIR/semente" ];               check "Alias 'semente' em $BIN_DIR" $?
 [ "$PATH_PERSISTED" -eq 1 ];             check "PATH do usuario configurado (~/.profile / rc)" $?

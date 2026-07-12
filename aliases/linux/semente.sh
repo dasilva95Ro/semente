@@ -2,7 +2,7 @@
 # semente.sh
 # Alias: semente
 # "Planta" a estrutura base de um projeto novo:
-# copia o project-template do semente para o diretorio atual
+# copia a pasta templates do semente para o diretorio atual
 # e preenche os placeholders interativamente.
 
 set -euo pipefail
@@ -10,21 +10,21 @@ set -euo pipefail
 # ─── Resolucao do template path ─────────────────────────────────────────────
 # Ordem de prioridade:
 # 1. Variavel de ambiente SEMENTE_TEMPLATE_PATH (override explicito)
-# 2. Relativo a localizacao REAL deste script (segue symlinks) -> ../../project-template
+# 2. Relativo a localizacao REAL deste script (segue symlinks) -> ../../templates
 #    Isso funciona mesmo se "semente" for um symlink em ~/.local/bin apontando
 #    para o script dentro do repo clonado em qualquer pasta.
-# 3. Fallback: ~/.local/share/semente/project-template (dir do instalador)
+# 3. Fallback: ~/.local/share/semente/templates (dir do instalador)
 
 SCRIPT_REAL_PATH="$(readlink -f "${BASH_SOURCE[0]}")"
 SCRIPT_DIR="$(cd "$(dirname "$SCRIPT_REAL_PATH")" && pwd)"
-TEMPLATE_FROM_SCRIPT="$(cd "$SCRIPT_DIR/../.." && pwd)/project-template"
+TEMPLATE_FROM_SCRIPT="$(cd "$SCRIPT_DIR/../.." && pwd)/templates"
 
 if [ -n "${SEMENTE_TEMPLATE_PATH:-}" ]; then
     TEMPLATE_PATH="$SEMENTE_TEMPLATE_PATH"
 elif [ -d "$TEMPLATE_FROM_SCRIPT" ]; then
     TEMPLATE_PATH="$TEMPLATE_FROM_SCRIPT"
 else
-    TEMPLATE_PATH="$HOME/.local/share/semente/project-template"
+    TEMPLATE_PATH="$HOME/.local/share/semente/templates"
 fi
 
 # ─── Cores ──────────────────────────────────────────────────────────────────

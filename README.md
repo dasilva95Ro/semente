@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌱 semente
+# 🌱 Semente
 
 **Scaffolding de instruções e automações para agentes de IA.**
 Planta, em um comando, a espinha dorsal de um projeto novo, com `CLAUDE.md`, `AGENTS.md`, rules path-scoped e specs de Spec-Driven Development já preenchidos.
@@ -29,7 +29,7 @@ Planta, em um comando, a espinha dorsal de um projeto novo, com `CLAUDE.md`, `AG
 Contém quatro peças:
 
 1. **`global/`**, preferências universais, aplicadas uma vez por máquina
-2. **`project-template/`**, template completo (CLAUDE.md, AGENTS.md, README, rules, specs SDD) para copiar em projetos novos
+2. **`templates/`**, template completo (CLAUDE.md, AGENTS.md, README, rules, specs SDD) para copiar em projetos novos
 3. **`aliases/`**, script `semente`, que automatiza a cópia do template e preenche os placeholders interativamente
 4. **`install.sh` / `install.ps1`**, instaladores one-liner (Linux/Windows)
 
@@ -43,24 +43,24 @@ Contém quatro peças:
 ├── <a href="./install.sh">📄 install.sh</a>                <i>instalador one-liner (Linux/macOS)</i>
 ├── <a href="./install.ps1">📄 install.ps1</a>               <i>instalador one-liner (Windows)</i>
 ├── <a href="./global/CLAUDE.md">📄 global/CLAUDE.md</a>
-├── <a href="./project-template">📁 project-template</a>
-│   ├── <a href="./project-template/CLAUDE.md">📄 CLAUDE.md</a>
-│   ├── <a href="./project-template/AGENTS.md">📄 AGENTS.md</a>              <i>entrypoint multi-provedor (Codex/Cursor/Gemini)</i>
-│   ├── <a href="./project-template/README.md">📄 README.md</a>
-│   ├── <a href="./project-template/CHANGELOG.md">📄 CHANGELOG.md</a>
-│   ├── <a href="./project-template/.claudeignore">📄 .claudeignore</a>
-│   ├── <a href="./project-template/specs">📁 specs</a>                 <i>Spec-Driven Development</i>
-│   │   ├── <a href="./project-template/specs/constitution.md">📄 constitution.md</a>    <i>regras não-negociáveis</i>
-│   │   ├── <a href="./project-template/specs/README.md">📄 README.md</a>
-│   │   └── <a href="./project-template/specs/_template/spec.md">📄 _template/spec.md</a>  <i>template de spec por feature</i>
-│   └── <a href="./project-template/.claude/rules">📁 .claude/rules</a>
-│       ├── <a href="./project-template/.claude/rules/deploy.md">📄 deploy.md</a>
-│       ├── <a href="./project-template/.claude/rules/database.md">📄 database.md</a>
-│       ├── <a href="./project-template/.claude/rules/security.md">📄 security.md</a>
-│       ├── <a href="./project-template/.claude/rules/logging.md">📄 logging.md</a>
-│       ├── <a href="./project-template/.claude/rules/testing.md">📄 testing.md</a>
-│       ├── <a href="./project-template/.claude/rules/dependencies.md">📄 dependencies.md</a>
-│       └── <a href="./project-template/.claude/rules/changelog.md">📄 changelog.md</a>
+├── <a href="./templates">📁 templates</a>
+│   ├── <a href="./templates/CLAUDE.md">📄 CLAUDE.md</a>
+│   ├── <a href="./templates/AGENTS.md">📄 AGENTS.md</a>              <i>entrypoint multi-provedor (Codex/Cursor/Gemini)</i>
+│   ├── <a href="./templates/README.md">📄 README.md</a>
+│   ├── <a href="./templates/CHANGELOG.md">📄 CHANGELOG.md</a>
+│   ├── <a href="./templates/.claudeignore">📄 .claudeignore</a>
+│   ├── <a href="./templates/specs">📁 specs</a>                 <i>Spec-Driven Development</i>
+│   │   ├── <a href="./templates/specs/constitution.md">📄 constitution.md</a>    <i>regras não-negociáveis</i>
+│   │   ├── <a href="./templates/specs/README.md">📄 README.md</a>
+│   │   └── <a href="./templates/specs/_template/spec.md">📄 _template/spec.md</a>  <i>template de spec por feature</i>
+│   └── <a href="./templates/.claude/rules">📁 .claude/rules</a>
+│       ├── <a href="./templates/.claude/rules/deploy.md">📄 deploy.md</a>
+│       ├── <a href="./templates/.claude/rules/database.md">📄 database.md</a>
+│       ├── <a href="./templates/.claude/rules/security.md">📄 security.md</a>
+│       ├── <a href="./templates/.claude/rules/logging.md">📄 logging.md</a>
+│       ├── <a href="./templates/.claude/rules/testing.md">📄 testing.md</a>
+│       ├── <a href="./templates/.claude/rules/dependencies.md">📄 dependencies.md</a>
+│       └── <a href="./templates/.claude/rules/changelog.md">📄 changelog.md</a>
 └── <a href="./aliases">📁 aliases</a>
     ├── <a href="./aliases/windows/semente.ps1">📄 windows/semente.ps1</a>
     ├── <a href="./aliases/windows/semente.bat">📄 windows/semente.bat</a>
@@ -77,12 +77,12 @@ O instalador clona o repo, aplica o `CLAUDE.md` global e registra o alias `semen
 
 **Linux / macOS:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/dasilva95Ro/semente/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/dasilva95Ro/Semente/main/install.sh | bash
 ```
 
 **Windows (PowerShell):**
 ```powershell
-irm https://raw.githubusercontent.com/dasilva95Ro/semente/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/dasilva95Ro/Semente/main/install.ps1 | iex
 ```
 
 Ao final, o instalador imprime uma **checagem** (`[ OK ]` / `[FALHA]`) do repo clonado, do `CLAUDE.md` global, do alias e do PATH. Se algo não pôde ser configurado automaticamente (ex.: PATH), mostra como ajustar à mão. Depois, abra um novo terminal (ou `source ~/.profile` no Linux) e teste com `semente`. Verifique o `CLAUDE.md` global em qualquer sessão do Claude Code com `/memory` → deve aparecer em **User memory**.
@@ -100,7 +100,7 @@ Assim você sempre consegue recuperar sua configuração anterior.
 
 **1. Clonar o repositório**
 ```bash
-git clone https://github.com/dasilva95Ro/semente.git
+git clone https://github.com/dasilva95Ro/Semente.git
 cd semente
 ```
 
@@ -127,7 +127,7 @@ echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
 ```
 Windows: adicionar `...\semente\aliases\windows` ao PATH do usuário e liberar scripts com `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser`.
 
-> Os scripts localizam o `project-template` automaticamente a partir da própria posição dentro do repo (via `readlink -f` no Linux, `$PSScriptRoot` no Windows). Não importa onde o repo foi clonado. Para apontar manualmente, defina `SEMENTE_TEMPLATE_PATH`.
+> Os scripts localizam o `templates` automaticamente a partir da própria posição dentro do repo (via `readlink -f` no Linux, `$PSScriptRoot` no Windows). Não importa onde o repo foi clonado. Para apontar manualmente, defina `SEMENTE_TEMPLATE_PATH`.
 
 </details>
 
@@ -142,7 +142,7 @@ cd ~/projetos/novo-projeto    # ou caminho equivalente no Windows
 semente
 ```
 
-O script pergunta interativamente: nome do projeto, slug, descrição, backend, plataforma (GitHub/GitLab/outro), grupo, URLs por ambiente, mantenedor. No final, copia o `project-template/` inteiro e substitui todos os placeholders automaticamente, incluindo inicializar o `git` na branch `develop`.
+O script pergunta interativamente: nome do projeto, slug, descrição, backend, plataforma (GitHub/GitLab/outro), grupo, URLs por ambiente, mantenedor. No final, copia o `templates/` inteiro e substitui todos os placeholders automaticamente, incluindo inicializar o `git` na branch `develop`.
 
 O projeto plantado já vem com a espinha dorsal de **Spec-Driven Development (SDD)**:
 

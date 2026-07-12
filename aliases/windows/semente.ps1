@@ -1,25 +1,25 @@
 # semente.ps1
 # Alias: semente
 # "Planta" a estrutura base de um projeto novo:
-# copia o project-template do semente para o diretorio atual
+# copia a pasta templates do semente para o diretorio atual
 # e preenche os placeholders interativamente.
 
 # ─── Resolucao do template path ─────────────────────────────────────────────
 # Ordem de prioridade:
 # 1. Variavel de ambiente SEMENTE_TEMPLATE_PATH (override explicito)
-# 2. Relativo a localizacao deste script -> ..\..\project-template
+# 2. Relativo a localizacao deste script -> ..\..\templates
 #    Funciona automaticamente se o repo semente foi clonado em
 #    qualquer pasta, desde que a estrutura interna seja preservada.
-# 3. Fallback: %LOCALAPPDATA%\semente\project-template (dir do instalador)
+# 3. Fallback: %LOCALAPPDATA%\semente\templates (dir do instalador)
 
-$templateFromScript = Join-Path $PSScriptRoot "..\..\project-template"
+$templateFromScript = Join-Path $PSScriptRoot "..\..\templates"
 
 if ($env:SEMENTE_TEMPLATE_PATH) {
     $templatePath = $env:SEMENTE_TEMPLATE_PATH
 } elseif (Test-Path $templateFromScript) {
     $templatePath = (Resolve-Path $templateFromScript).Path
 } else {
-    $templatePath = Join-Path $env:LOCALAPPDATA "semente\project-template"
+    $templatePath = Join-Path $env:LOCALAPPDATA "semente\templates"
 }
 
 $ErrorActionPreference = "Stop"

@@ -2,7 +2,7 @@
 # Instalador one-liner do semente (Windows).
 #
 # Uso:
-#   irm https://raw.githubusercontent.com/dasilva95Ro/semente/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/dasilva95Ro/Semente/main/install.ps1 | iex
 #
 # O que faz (idempotente):
 #   1. Clona (ou atualiza) o repo semente em %LOCALAPPDATA%\semente
@@ -12,13 +12,13 @@
 #   5. Faz uma checagem final e informa o que deu certo / o que ajustar a mao
 #
 # Overrides (variaveis de ambiente):
-#   SEMENTE_REPO_URL  - URL do repo git (default: GitHub dasilva95Ro/semente)
+#   SEMENTE_REPO_URL  - URL do repo git (default: GitHub dasilva95Ro/Semente)
 #   SEMENTE_HOME      - diretorio de instalacao (default: %LOCALAPPDATA%\semente)
 #   SEMENTE_FORCE=1   - em conflito, substitui arquivos existentes (com backup) sem perguntar
 
 $ErrorActionPreference = "Stop"
 
-$repoUrl     = if ($env:SEMENTE_REPO_URL) { $env:SEMENTE_REPO_URL } else { "https://github.com/dasilva95Ro/semente.git" }
+$repoUrl     = if ($env:SEMENTE_REPO_URL) { $env:SEMENTE_REPO_URL } else { "https://github.com/dasilva95Ro/Semente.git" }
 $sementeHome = if ($env:SEMENTE_HOME)     { $env:SEMENTE_HOME }     else { Join-Path $env:LOCALAPPDATA "semente" }
 $claudeDir   = Join-Path $env:USERPROFILE ".claude"
 $aliasesDir  = Join-Path $sementeHome "aliases\windows"
@@ -125,7 +125,7 @@ function Check($label, $ok) {
     if ($ok) { Write-Host "  [ OK ] $label" -ForegroundColor Green }
     else     { Write-Host "  [FALHA] $label" -ForegroundColor Red; $script:fail = $true }
 }
-Check "Repo clonado em $sementeHome"                (Test-Path (Join-Path $sementeHome 'project-template'))
+Check "Repo clonado em $sementeHome"                (Test-Path (Join-Path $sementeHome 'templates'))
 Check "CLAUDE.md global em $claudeDir"              (Test-Path (Join-Path $claudeDir 'CLAUDE.md'))
 Check "PATH do usuario contem aliases\windows"      $pathPersisted
 Check "ExecutionPolicy liberada (RemoteSigned)"     $policyOk
