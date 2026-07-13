@@ -37,7 +37,7 @@
 
 ## 🛠️ Stack
 
-- **Frontend**: Vite + React + TypeScript
+- **Frontend**: [FRONTEND]
 - **Backend**: [BACKEND]
 - **Banco (PROD)**: PostgreSQL 16
 - **Banco (DEV)**: SQLite

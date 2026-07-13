@@ -129,6 +129,36 @@ function Import-Defaults {
     }
 }
 
+# ─── Stack do projeto ───────────────────────────────────────────────────────
+# PARIDADE: manter identico a aliases/linux/semente.sh (choose_stack)
+
+function Select-Stack {
+    Write-Host ""
+    Write-Log "Tipo de projeto:"
+    Write-Host "  1) Fullstack (frontend + backend)"
+    Write-Host "  2) Somente frontend"
+    Write-Host "  3) Somente backend"
+    $choice = Ask "Escolha uma opcao (1-3)" "1"
+    switch ($choice) {
+        "2" { return @{
+                Frontend = "Vite + React + TypeScript"
+                Backend  = @{
+                    Name    = "N/A (projeto somente frontend)"
+                    Install = "N/A"
+                    Dev     = "N/A"
+                    Build   = "N/A"
+                    Test    = "N/A"
+                    Migrate = "N/A"
+                    Seed    = "N/A" } } }
+        "3" { return @{
+                Frontend = "N/A (projeto somente backend)"
+                Backend  = (Select-Backend) } }
+        default { return @{
+                Frontend = "Vite + React + TypeScript"
+                Backend  = (Select-Backend) } }
+    }
+}
+
 # ─── Presets de backend ─────────────────────────────────────────────────────
 # PARIDADE: manter identico a aliases/linux/semente.sh (choose_backend)
 
@@ -264,7 +294,9 @@ function Invoke-Plantar {
     # ─── Etapa 2/5: Stack ────────────────────────────────────────────────────
 
     Show-Step "2/5" "Stack"
-    $backendPreset = Select-Backend
+    $stack         = Select-Stack
+    $frontend      = $stack.Frontend
+    $backendPreset = $stack.Backend
     $backend       = $backendPreset.Name
 
     # ─── Etapa 3/5: Git / hospedagem ─────────────────────────────────────────
@@ -274,18 +306,25 @@ function Invoke-Plantar {
     Write-Host ""
     Write-Log "Onde este projeto vai ficar hospedado?"
     Write-Host "  1) GitHub"
-    Write-Host "  2) GitLab (interno/self-hosted)"
-    Write-Host "  3) Outro    (informar manualmente)"
-    $platformChoice = Ask "Escolha uma opcao (1/2/3)" "1"
+    Write-Host "  2) GitLab (gitlab.com)"
+    Write-Host "  3) GitLab self-hosted (dominio proprio)"
+    Write-Host "  4) Outro    (informar manualmente)"
+    $platformChoice = Ask "Escolha uma opcao (1-4)" "1"
 
     switch ($platformChoice) {
         "2" {
             $platform = "GitLab"
-            $gitDomain = Ask "Dominio do GitLab (ex: gitlab.empresa.com.br)" $script:GitlabDomain
+            $gitDomain = "gitlab.com"
+            $empresaDefault = "Pessoal"
+            $groupExample = "seu-usuario"
+        }
+        "3" {
+            $platform = "GitLab"
+            $gitDomain = Ask "Dominio do GitLab self-hosted (ex: gitlab.empresa.com.br)" $script:GitlabDomain
             $empresaDefault = $script:GitlabEmpresa
             $groupExample = if ($script:GitlabGroupExample -ne "") { $script:GitlabGroupExample } else { "grupo/projetos" }
         }
-        "3" {
+        "4" {
             $platform = Ask "Plataforma (GitHub/GitLab)" "GitHub"
             $gitDomain = Ask "Dominio (ex: github.com, gitlab.empresa.com.br)" "github.com"
             $empresaDefault = ""
@@ -314,15 +353,10 @@ function Invoke-Plantar {
 
     Show-Step "5/5" "Mantenedor"
 
-    $maintainer = Ask "Mantenedor (nome)" $script:MaintainerDefault
-
-    $email = ""
-    while ($email -eq "") {
-        $email = Ask "Email do mantenedor (obrigatorio)" $script:MaintainerEmailDefault
-        if ($email -eq "") {
-            Write-Err "Email e obrigatorio."
-        }
-    }
+    $maintainerFallback = if ($script:MaintainerDefault -ne "") { $script:MaintainerDefault } else { "A DEFINIR" }
+    $emailFallback      = if ($script:MaintainerEmailDefault -ne "") { $script:MaintainerEmailDefault } else { "A DEFINIR" }
+    $maintainer = Ask "Mantenedor (nome)" $maintainerFallback
+    $email      = Ask "Email do mantenedor" $emailFallback
 
     $today = Get-Date -Format "yyyy-MM-dd"
 
@@ -360,6 +394,7 @@ function Invoke-Plantar {
     Write-Host "  Projeto   : ${projectName}" -ForegroundColor White
     Write-Host "  Descricao : ${description}" -ForegroundColor White
     Write-Host "  Path base : /${projectSlug}/" -ForegroundColor White
+    Write-Host "  Frontend  : ${frontend}" -ForegroundColor White
     Write-Host "  Backend   : ${backend}" -ForegroundColor White
     Write-Host "  Plataforma: ${platform} (${gitDomain})" -ForegroundColor White
     Write-Host "  Mantenedor: ${maintainer} <${email}>" -ForegroundColor White
@@ -404,6 +439,7 @@ function Invoke-Plantar {
         "[URL_DEV]"                      = $urlDev
         "[URL_HML]"                      = $urlHml
         "[URL_PROD]"                     = $urlProd
+        "[FRONTEND]"                     = $frontend
         "[BACKEND]"                      = $backend
         "[BACKEND_INSTALL_CMD]"          = $backendPreset.Install
         "[BACKEND_DEV_CMD]"              = $backendPreset.Dev
@@ -448,30 +484,6 @@ function Invoke-Plantar {
         git checkout -b develop 2>$null | Out-Null
     }
 
-    # ─── Headroom (compressao de contexto) ───────────────────────────────────
-    # Habilitado por padrao. Desativar com: $env:SEMENTE_DISABLE_HEADROOM = "1"
-
-    if ($env:SEMENTE_DISABLE_HEADROOM -ne "1") {
-        if (Get-Command headroom -ErrorAction SilentlyContinue) {
-            Write-Log "Headroom ja instalado - wrapper .\scripts\dev-claude.ps1 pronto pra uso."
-        } else {
-            Write-Log "Tentando instalar Headroom (compressao de contexto)..."
-            if (Get-Command pip -ErrorAction SilentlyContinue) {
-                try {
-                    pip install "headroom-ai[all]" --quiet
-                    Write-Log "Headroom instalado com sucesso."
-                } catch {
-                    Write-Warn "Nao foi possivel instalar o Headroom automaticamente."
-                    Write-Warn "Instale manualmente: pip install ""headroom-ai[all]"""
-                }
-            } else {
-                Write-Warn "pip nao encontrado. Instale o Headroom manualmente se quiser usa-lo."
-            }
-        }
-    } else {
-        Write-Log "Headroom desativado (SEMENTE_DISABLE_HEADROOM=1)."
-    }
-
     # ─── Encerramento ────────────────────────────────────────────────────────
 
     Write-Host ""
@@ -484,6 +496,14 @@ function Invoke-Plantar {
     Write-Host "  2. Revise o README.md (estrutura de pastas, stack)" -ForegroundColor White
     Write-Host "  3. Crie o .env a partir do .env.example" -ForegroundColor White
     Write-Host "  4. Abra o Claude Code: .\scripts\dev-claude.ps1 (ou apenas: claude)" -ForegroundColor White
+    Write-Host ""
+    Write-Host "[semente] Sugestoes opcionais (instale depois, se quiser):" -ForegroundColor Cyan
+    Write-Host "  - Headroom (compressao de contexto para agentes de IA):" -ForegroundColor White
+    Write-Host "      pip install ""headroom-ai[all]""  |  https://github.com/headroomlabs-ai/headroom" -ForegroundColor White
+    Write-Host "      O wrapper .\scripts\dev-claude.ps1 usa o Headroom automaticamente se instalado." -ForegroundColor White
+    Write-Host "  - stop-slop (remove ""AI tells"" de textos gerados por IA):" -ForegroundColor White
+    Write-Host "      https://github.com/hardikpandya/stop-slop" -ForegroundColor White
+    Write-Host "  - Plugins recomendados do Claude Code: secao Indicacoes no README do semente." -ForegroundColor White
     Write-Host ""
 }
 
@@ -576,21 +596,15 @@ function Invoke-Doctor {
     }
 
     if (Get-Command headroom -ErrorAction SilentlyContinue) {
-        Write-Ok "headroom instalado"
+        Write-Ok "headroom instalado (o wrapper scripts\dev-claude.ps1 vai usa-lo)"
     } else {
-        Write-Avi "headroom nao instalado (opcional; instalado automaticamente no plantio)"
+        Write-Avi "headroom nao instalado (opcional; pip install ""headroom-ai[all]"")"
     }
 
     if (Get-Command semente -ErrorAction SilentlyContinue) {
         Write-Ok "alias 'semente' resolvido no PATH"
     } else {
         Write-Avi "alias 'semente' nao encontrado no PATH (rode o install.ps1)"
-    }
-
-    if (Get-Command pip -ErrorAction SilentlyContinue) {
-        Write-Ok "pip disponivel"
-    } else {
-        Write-Avi "pip nao encontrado (necessario so para instalar o Headroom)"
     }
 
     Write-Host ""
@@ -620,7 +634,6 @@ function Show-Help {
   Variaveis de ambiente:
     SEMENTE_TEMPLATE_PATH     Caminho alternativo para os templates
     SEMENTE_DEFAULTS          Caminho alternativo para o semente.defaults
-    SEMENTE_DISABLE_HEADROOM  =1 desativa a instalacao do Headroom no plantio
 
   Repositorio: https://github.com/dasilva95Ro/Semente
 "@

@@ -171,7 +171,7 @@ cd ~/projetos/novo-projeto    # ou caminho equivalente no Windows
 semente plantar
 ```
 
-O plantio pergunta em **5 etapas**: Projeto (nome, slug, descrição), Stack (menu de backend), Git/hospedagem (GitHub/GitLab/outro), URLs por ambiente e Mantenedor. O backend é escolhido em um menu com presets: **NestJS, Spring Boot, FastAPI, Express, Go, Ruby, R** ou **Outro** (digitando o nome livremente). Cada preset preenche os comandos de install/dev/build/test/migrate/seed correspondentes nos arquivos gerados. No final, o script mostra um **resumo e pede confirmação antes de gravar qualquer arquivo**; só então copia o `templates/` inteiro, substitui todos os placeholders e inicializa o `git` na branch `develop`.
+O plantio pergunta em **5 etapas**: Projeto (nome, slug, descrição), Stack, Git/hospedagem (GitHub, GitLab.com, GitLab self-hosted ou outro), URLs por ambiente e Mantenedor (nome e email, ambos opcionais). Na etapa de Stack você escolhe o **tipo de projeto** (fullstack, somente frontend ou somente backend); havendo backend, um menu com presets: **NestJS, Spring Boot, FastAPI, Express, Go, Ruby, R** ou **Outro** (digitando o nome livremente). Cada preset preenche os comandos de install/dev/build/test/migrate/seed correspondentes nos arquivos gerados; projetos só de uma camada recebem `N/A` na outra. No final, o script mostra um **resumo e pede confirmação antes de gravar qualquer arquivo**; só então copia o `templates/` inteiro, substitui todos os placeholders e inicializa o `git` na branch `develop`. Nada é instalado automaticamente: o encerramento apenas sugere ferramentas opcionais (Headroom, stop-slop, plugins) para instalar depois, se quiser.
 
 O projeto plantado já vem com a espinha dorsal de **Spec-Driven Development (SDD)**:
 
@@ -237,5 +237,5 @@ A path-scoping das rules economiza tokens: regras de deploy só entram em contex
 
 Projetos que inspiram e complementam o semente:
 
-- [headroom](https://github.com/headroomlabs-ai/headroom): compressão de contexto para agentes de IA (menos tokens, mesmas respostas). **Já integrado ao semente**: o plantio tenta instalá-lo automaticamente e o wrapper `scripts/dev-claude` o utiliza para abrir o Claude Code.
+- [headroom](https://github.com/headroomlabs-ai/headroom): compressão de contexto para agentes de IA (menos tokens, mesmas respostas). Instalação manual e opcional (`pip install "headroom-ai[all]"`); o wrapper `scripts/dev-claude` dos projetos plantados o utiliza automaticamente se estiver instalado.
 - [stop-slop](https://github.com/hardikpandya/stop-slop): skill para remover "AI tells" da prosa gerada por agentes (frases prontas, clichês estruturais, ritmo monótono). Útil em projetos com conteúdo escrito por IA.

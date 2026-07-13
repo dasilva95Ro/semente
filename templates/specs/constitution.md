@@ -17,7 +17,7 @@
 
 Trocar qualquer item abaixo exige revisar esta constituição primeiro.
 
-- **Frontend**: Vite + React + TypeScript
+- **Frontend**: [FRONTEND]
 - **Backend**: [BACKEND]
 - **Banco (produção)**: PostgreSQL
 - **Banco (desenvolvimento)**: SQLite (arquivo local, gitignored)

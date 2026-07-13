@@ -13,7 +13,7 @@ conflito, a constituição prevalece sobre este arquivo.
 [DESCRICAO_CURTA]
 
 ## Stack
-- **Frontend**: Vite + React + TypeScript
+- **Frontend**: [FRONTEND]
 - **Backend**: [BACKEND]
 - **Banco (prod)**: PostgreSQL
 - **Banco (dev)**: SQLite

@@ -124,6 +124,39 @@ load_defaults() {
     done < "$file"
 }
 
+# ─── Stack do projeto ───────────────────────────────────────────────────────
+# PARIDADE: manter identico a aliases/windows/semente.ps1 (Select-Stack)
+
+choose_stack() {
+    echo ""
+    log "Tipo de projeto:"
+    echo "  1) Fullstack (frontend + backend)"
+    echo "  2) Somente frontend"
+    echo "  3) Somente backend"
+    local choice
+    choice=$(ask "Escolha uma opcao (1-3)" "1")
+    case "$choice" in
+        2)
+            FRONTEND="Vite + React + TypeScript"
+            BACKEND="N/A (projeto somente frontend)"
+            BACKEND_INSTALL_CMD="N/A"
+            BACKEND_DEV_CMD="N/A"
+            BACKEND_BUILD_CMD="N/A"
+            BACKEND_TEST_CMD="N/A"
+            BACKEND_MIGRATE_CMD="N/A"
+            BACKEND_SEED_CMD="N/A"
+            ;;
+        3)
+            FRONTEND="N/A (projeto somente backend)"
+            choose_backend
+            ;;
+        *)
+            FRONTEND="Vite + React + TypeScript"
+            choose_backend
+            ;;
+    esac
+}
+
 # ─── Presets de backend ─────────────────────────────────────────────────────
 # PARIDADE: manter identico a aliases/windows/semente.ps1 (Select-Backend)
 
@@ -255,7 +288,7 @@ cmd_plantar() {
     # ─── Etapa 2/5: Stack ────────────────────────────────────────────────────
 
     step "2/5" "Stack"
-    choose_backend
+    choose_stack
 
     # ─── Etapa 3/5: Git / hospedagem ─────────────────────────────────────────
 
@@ -264,18 +297,25 @@ cmd_plantar() {
     echo ""
     log "Onde este projeto vai ficar hospedado?"
     echo "  1) GitHub"
-    echo "  2) GitLab (interno/self-hosted)"
-    echo "  3) Outro    (informar manualmente)"
-    PLATFORM_CHOICE=$(ask "Escolha uma opcao (1/2/3)" "1")
+    echo "  2) GitLab (gitlab.com)"
+    echo "  3) GitLab self-hosted (dominio proprio)"
+    echo "  4) Outro    (informar manualmente)"
+    PLATFORM_CHOICE=$(ask "Escolha uma opcao (1-4)" "1")
 
     case "$PLATFORM_CHOICE" in
         2)
             PLATFORM="GitLab"
-            GIT_DOMAIN=$(ask "Dominio do GitLab (ex: gitlab.empresa.com.br)" "$GITLAB_DOMAIN")
+            GIT_DOMAIN="gitlab.com"
+            EMPRESA_DEFAULT="Pessoal"
+            GROUP_EXAMPLE="seu-usuario"
+            ;;
+        3)
+            PLATFORM="GitLab"
+            GIT_DOMAIN=$(ask "Dominio do GitLab self-hosted (ex: gitlab.empresa.com.br)" "$GITLAB_DOMAIN")
             EMPRESA_DEFAULT="$GITLAB_EMPRESA"
             GROUP_EXAMPLE="${GITLAB_GROUP_EXAMPLE:-grupo/projetos}"
             ;;
-        3)
+        4)
             PLATFORM=$(ask "Plataforma (GitHub/GitLab)" "GitHub")
             GIT_DOMAIN=$(ask "Dominio (ex: github.com, gitlab.empresa.com.br)" "github.com")
             EMPRESA_DEFAULT=""
@@ -304,13 +344,8 @@ cmd_plantar() {
 
     step "5/5" "Mantenedor"
 
-    MAINTAINER=$(ask "Mantenedor (nome)" "$MAINTAINER_DEFAULT")
-
-    EMAIL=""
-    while [ -z "$EMAIL" ]; do
-        EMAIL=$(ask "Email do mantenedor (obrigatorio)" "$MAINTAINER_EMAIL_DEFAULT")
-        [ -z "$EMAIL" ] && err "Email e obrigatorio."
-    done
+    MAINTAINER=$(ask "Mantenedor (nome)" "${MAINTAINER_DEFAULT:-A DEFINIR}")
+    EMAIL=$(ask "Email do mantenedor" "${MAINTAINER_EMAIL_DEFAULT:-A DEFINIR}")
 
     TODAY=$(date +%Y-%m-%d)
 
@@ -348,6 +383,7 @@ cmd_plantar() {
     echo "  Projeto   : ${PROJECT_NAME}"
     echo "  Descricao : ${DESCRIPTION}"
     echo "  Path base : /${PROJECT_SLUG}/"
+    echo "  Frontend  : ${FRONTEND}"
     echo "  Backend   : ${BACKEND}"
     echo "  Plataforma: ${PLATFORM} (${GIT_DOMAIN})"
     echo "  Mantenedor: ${MAINTAINER} <${EMAIL}>"
@@ -394,6 +430,7 @@ cmd_plantar() {
         ["[URL_DEV]"]="$URL_DEV"
         ["[URL_HML]"]="$URL_HML"
         ["[URL_PROD]"]="$URL_PROD"
+        ["[FRONTEND]"]="$FRONTEND"
         ["[BACKEND]"]="$BACKEND"
         ["[BACKEND_INSTALL_CMD]"]="$BACKEND_INSTALL_CMD"
         ["[BACKEND_DEV_CMD]"]="$BACKEND_DEV_CMD"
@@ -438,34 +475,7 @@ cmd_plantar() {
         git checkout -b develop -q 2>/dev/null || true
     fi
 
-    # ─── Headroom (compressao de contexto) ───────────────────────────────────
-    # Habilitado por padrao. Desativar com: export SEMENTE_DISABLE_HEADROOM=1
-
     chmod +x ./scripts/dev-claude.sh 2>/dev/null || true
-
-    if [ "${SEMENTE_DISABLE_HEADROOM:-0}" != "1" ]; then
-        if command -v headroom >/dev/null 2>&1; then
-            log "Headroom ja instalado, wrapper ./scripts/dev-claude.sh pronto pra uso."
-        else
-            log "Tentando instalar Headroom (compressao de contexto para o Claude Code)..."
-            log "(pode levar 1-2 min; usando timeout de 90s para nao bloquear o setup)"
-            PIP_BIN="pip"
-            command -v pip >/dev/null 2>&1 || PIP_BIN="pip3"
-
-            if command -v "$PIP_BIN" >/dev/null 2>&1; then
-                if timeout 90 "$PIP_BIN" install --only-binary headroom-ai headroom-ai --break-system-packages 2>&1 | tail -n 5; then
-                    log "Headroom instalado com sucesso."
-                else
-                    warn "Instalacao automatica nao concluiu a tempo (ou exige compilar do zero)."
-                    warn "Tente manualmente: $PIP_BIN install \"headroom-ai[all]\" --break-system-packages"
-                fi
-            else
-                warn "pip/pip3 nao encontrado. Instale o Headroom manualmente se quiser usa-lo."
-            fi
-        fi
-    else
-        log "Headroom desativado (SEMENTE_DISABLE_HEADROOM=1)."
-    fi
 
     # ─── Encerramento ────────────────────────────────────────────────────────
 
@@ -479,6 +489,14 @@ cmd_plantar() {
     echo "  2. Revise o README.md (estrutura de pastas, stack)"
     echo "  3. Crie o .env a partir do .env.example"
     echo "  4. Abra o Claude Code: ./scripts/dev-claude.sh (ou apenas: claude)"
+    echo ""
+    echo -e "${CYAN}[semente] Sugestoes opcionais (instale depois, se quiser):${NC}"
+    echo "  - Headroom (compressao de contexto para agentes de IA):"
+    echo "      pip install \"headroom-ai[all]\"  |  https://github.com/headroomlabs-ai/headroom"
+    echo "      O wrapper ./scripts/dev-claude.sh usa o Headroom automaticamente se instalado."
+    echo "  - stop-slop (remove \"AI tells\" de textos gerados por IA):"
+    echo "      https://github.com/hardikpandya/stop-slop"
+    echo "  - Plugins recomendados do Claude Code: secao Indicacoes no README do semente."
     echo ""
 }
 
@@ -576,21 +594,15 @@ cmd_doctor() {
     fi
 
     if command -v headroom >/dev/null 2>&1; then
-        ok "headroom instalado"
+        ok "headroom instalado (o wrapper scripts/dev-claude.sh vai usa-lo)"
     else
-        aviso "headroom nao instalado (opcional; instalado automaticamente no plantio)"
+        aviso "headroom nao instalado (opcional; pip install \"headroom-ai[all]\")"
     fi
 
     if command -v semente >/dev/null 2>&1; then
         ok "alias 'semente' resolvido no PATH"
     else
         aviso "alias 'semente' nao encontrado no PATH (rode o install.sh)"
-    fi
-
-    if command -v pip >/dev/null 2>&1 || command -v pip3 >/dev/null 2>&1; then
-        ok "pip disponivel"
-    else
-        aviso "pip/pip3 nao encontrado (necessario so para instalar o Headroom)"
     fi
 
     echo ""
@@ -619,7 +631,6 @@ cmd_help() {
   Variaveis de ambiente:
     SEMENTE_TEMPLATE_PATH     Caminho alternativo para os templates
     SEMENTE_DEFAULTS          Caminho alternativo para o semente.defaults
-    SEMENTE_DISABLE_HEADROOM  =1 desativa a instalacao do Headroom no plantio
 
   Repositorio: https://github.com/dasilva95Ro/Semente
 EOF
