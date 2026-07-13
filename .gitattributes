@@ -1,0 +1,10 @@
+# Scripts shell precisam de LF mesmo em checkout no Windows
+*.sh text eol=lf
+install.sh text eol=lf
+
+# Scripts Windows podem seguir o padrao da plataforma
+*.ps1 text
+*.bat text eol=crlf
+
+# Demais arquivos de texto: normalizar para LF no repo
+* text=auto
