@@ -1,37 +1,62 @@
 # semente.ps1
 # Alias: semente
-# "Planta" a estrutura base de um projeto novo:
-# copia a pasta templates do semente para o diretorio atual
-# e preenche os placeholders interativamente.
+# CLI do semente: planta a estrutura base de projetos novos e cuida da
+# propria instalacao (update, defaults pessoais, diagnostico).
+#
+# Uso:
+#   semente                     -> menu interativo
+#   semente plantar|new|init    -> planta projeto no diretorio atual
+#   semente update              -> git pull na instalacao do semente
+#   semente config              -> cria/edita o semente.defaults
+#   semente doctor              -> diagnostico da instalacao
+#   semente help                -> ajuda
+#
+# PARIDADE: manter comportamento identico a aliases/linux/semente.sh.
+
+param(
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$CmdArgs
+)
+
+$ErrorActionPreference = "Stop"
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 
 # ─── Resolucao do template path ─────────────────────────────────────────────
 # Ordem de prioridade:
 # 1. Variavel de ambiente SEMENTE_TEMPLATE_PATH (override explicito)
 # 2. Relativo a localizacao deste script -> ..\..\templates
-#    Funciona automaticamente se o repo semente foi clonado em
-#    qualquer pasta, desde que a estrutura interna seja preservada.
 # 3. Fallback: %LOCALAPPDATA%\semente\templates (dir do instalador)
 
-$templateFromScript = Join-Path $PSScriptRoot "..\..\templates"
+$sementeRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$templateFromScript = Join-Path $sementeRoot "templates"
 
 if ($env:SEMENTE_TEMPLATE_PATH) {
     $templatePath = $env:SEMENTE_TEMPLATE_PATH
 } elseif (Test-Path $templateFromScript) {
-    $templatePath = (Resolve-Path $templateFromScript).Path
+    $templatePath = $templateFromScript
 } else {
     $templatePath = Join-Path $env:LOCALAPPDATA "semente\templates"
 }
 
-$ErrorActionPreference = "Stop"
-
 # ─── Helpers ────────────────────────────────────────────────────────────────
 
-function Write-Header {
+function Write-Log  { param([string]$Msg) Write-Host "[semente] $Msg" -ForegroundColor Green }
+function Write-Warn { param([string]$Msg) Write-Host "[semente] $Msg" -ForegroundColor Yellow }
+function Write-Err  { param([string]$Msg) Write-Host "[semente] $Msg" -ForegroundColor Red }
+function Write-Ok   { param([string]$Msg) Write-Host "  [ OK ] $Msg" -ForegroundColor Green }
+function Write-Fail { param([string]$Msg) Write-Host "  [FALHA] $Msg" -ForegroundColor Red }
+function Write-Avi  { param([string]$Msg) Write-Host "  [AVISO] $Msg" -ForegroundColor Yellow }
+
+function Show-Banner {
     Write-Host ""
-    Write-Host "[semente] ============================================" -ForegroundColor Green
-    Write-Host "[semente]   Setup de projeto novo" -ForegroundColor Green
-    Write-Host "[semente] ============================================" -ForegroundColor Green
+    Write-Host "  S E M E N T E" -ForegroundColor Green
+    Write-Host "  ----------------------------------------" -ForegroundColor Green
+}
+
+function Show-Step {
+    param([string]$Num, [string]$Title)
     Write-Host ""
+    Write-Host "-- Etapa ${Num}: ${Title} --" -ForegroundColor Cyan
 }
 
 function Ask {
@@ -51,7 +76,7 @@ function Ask {
     return $val
 }
 
-function Replace-InFile {
+function Update-FileContent {
     param(
         [string]$FilePath,
         [hashtable]$Replacements
@@ -64,12 +89,52 @@ function Replace-InFile {
     Set-Content $FilePath -Value $content -Encoding UTF8 -NoNewline
 }
 
+# ─── Defaults locais (pessoais/corporativos, fora do repo publico) ───────────
+# Carrega o primeiro arquivo encontrado. Formato: CHAVE="valor".
+# Precedencia: $SEMENTE_DEFAULTS > %APPDATA%\semente\semente.defaults > repo-local.
+
+$script:MaintainerDefault      = ""
+$script:MaintainerEmailDefault = ""
+$script:GitlabDomain           = ""
+$script:GitlabEmpresa          = ""
+$script:GitlabGroupExample     = ""
+$script:DefaultsFile           = ""
+
+function Import-Defaults {
+    $candidates = @(
+        $env:SEMENTE_DEFAULTS,
+        (Join-Path $env:APPDATA "semente\semente.defaults"),
+        (Join-Path $PSScriptRoot "..\semente.defaults")
+    )
+    foreach ($f in $candidates) {
+        if ($f -and (Test-Path $f)) {
+            foreach ($line in (Get-Content $f)) {
+                $t = $line.Trim()
+                if ($t -eq "" -or $t.StartsWith("#")) { continue }
+                $idx = $t.IndexOf("=")
+                if ($idx -lt 1) { continue }
+                $key = $t.Substring(0, $idx).Trim()
+                $val = $t.Substring($idx + 1).Trim().Trim('"')
+                switch ($key) {
+                    "MAINTAINER_DEFAULT"       { $script:MaintainerDefault = $val }
+                    "MAINTAINER_EMAIL_DEFAULT" { $script:MaintainerEmailDefault = $val }
+                    "GITLAB_DOMAIN"            { $script:GitlabDomain = $val }
+                    "GITLAB_EMPRESA"           { $script:GitlabEmpresa = $val }
+                    "GITLAB_GROUP_EXAMPLE"     { $script:GitlabGroupExample = $val }
+                }
+            }
+            $script:DefaultsFile = $f
+            break
+        }
+    }
+}
+
 # ─── Presets de backend ─────────────────────────────────────────────────────
 # PARIDADE: manter identico a aliases/linux/semente.sh (choose_backend)
 
 function Select-Backend {
     Write-Host ""
-    Write-Host "[semente] Backend do projeto:" -ForegroundColor Green
+    Write-Log "Backend do projeto:"
     Write-Host "  1) NestJS          5) Go"
     Write-Host "  2) Spring Boot     6) Ruby (Rails)"
     Write-Host "  3) FastAPI         7) R (Plumber)"
@@ -137,9 +202,7 @@ function Select-Backend {
                 $name = ""
                 while ($name -eq "") {
                     $name = Ask "Nome do backend/stack (ex: Elixir/Phoenix)"
-                    if ($name -eq "") {
-                        Write-Host "[semente] Nome do backend e obrigatorio." -ForegroundColor Red
-                    }
+                    if ($name -eq "") { Write-Err "Nome do backend e obrigatorio." }
                 }
                 return @{
                     Name    = $name
@@ -150,281 +213,462 @@ function Select-Backend {
                     Migrate = "A DEFINIR"
                     Seed    = "A DEFINIR" }
             }
-            default { Write-Host "[semente] Opcao invalida." -ForegroundColor Yellow }
+            default { Write-Warn "Opcao invalida." }
         }
     }
 }
 
-# ─── Verificacoes iniciais ───────────────────────────────────────────────────
+# ─── Comando: plantar ────────────────────────────────────────────────────────
 
-Write-Header
+function Invoke-Plantar {
+    Write-Log "Plantio de projeto novo em: $(Get-Location)"
 
-if (-not (Test-Path $templatePath)) {
-    Write-Host "[semente] ERRO: Template nao encontrado em:" -ForegroundColor Red
-    Write-Host "          $templatePath" -ForegroundColor Red
-    Write-Host "[semente] Defina a variavel SEMENTE_TEMPLATE_PATH ou clone o" -ForegroundColor Yellow
-    Write-Host "          repo semente em %LOCALAPPDATA%\semente" -ForegroundColor Yellow
-    exit 1
-}
-
-if (Test-Path ".\CLAUDE.md") {
-    Write-Host "[semente] AVISO: CLAUDE.md ja existe neste diretorio." -ForegroundColor Yellow
-    Write-Host "[semente] Sobrescrever os arquivos existentes? (s/N) > " -ForegroundColor Yellow -NoNewline
-    $confirm = Read-Host
-    if ($confirm.ToUpper() -ne "S") {
-        Write-Host "[semente] Operacao cancelada." -ForegroundColor Yellow
-        exit 0
+    if (-not (Test-Path $templatePath)) {
+        Write-Err "ERRO: Template nao encontrado em:"
+        Write-Err "      $templatePath"
+        Write-Warn "Defina a variavel SEMENTE_TEMPLATE_PATH ou clone o"
+        Write-Warn "repo semente em %LOCALAPPDATA%\semente"
+        exit 1
     }
-}
 
-# ─── Defaults locais (pessoais/corporativos, fora do repo publico) ───────────
-# Carrega o primeiro arquivo encontrado. Formato: CHAVE="valor".
-# Precedencia: $SEMENTE_DEFAULTS > %APPDATA%\semente\semente.defaults > repo-local.
-
-$maintainerDefault      = ""
-$maintainerEmailDefault = ""
-$gitlabDomain           = ""
-$gitlabEmpresa          = ""
-$gitlabGroupExample     = ""
-
-$defaultsCandidates = @(
-    $env:SEMENTE_DEFAULTS,
-    (Join-Path $env:APPDATA "semente\semente.defaults"),
-    (Join-Path $PSScriptRoot "..\semente.defaults")
-)
-foreach ($f in $defaultsCandidates) {
-    if ($f -and (Test-Path $f)) {
-        foreach ($line in (Get-Content $f)) {
-            $t = $line.Trim()
-            if ($t -eq "" -or $t.StartsWith("#")) { continue }
-            $idx = $t.IndexOf("=")
-            if ($idx -lt 1) { continue }
-            $key = $t.Substring(0, $idx).Trim()
-            $val = $t.Substring($idx + 1).Trim().Trim('"')
-            switch ($key) {
-                "MAINTAINER_DEFAULT"       { $maintainerDefault = $val }
-                "MAINTAINER_EMAIL_DEFAULT" { $maintainerEmailDefault = $val }
-                "GITLAB_DOMAIN"            { $gitlabDomain = $val }
-                "GITLAB_EMPRESA"           { $gitlabEmpresa = $val }
-                "GITLAB_GROUP_EXAMPLE"     { $gitlabGroupExample = $val }
-            }
+    if (Test-Path ".\CLAUDE.md") {
+        Write-Warn "AVISO: CLAUDE.md ja existe neste diretorio."
+        $confirm = Ask "Sobrescrever os arquivos existentes? (s/N)" "N"
+        if ($confirm.ToUpper() -ne "S") {
+            Write-Warn "Operacao cancelada."
+            exit 0
         }
-        Write-Host "[semente] Defaults locais carregados de: $f" -ForegroundColor Green
-        break
     }
-}
 
-# ─── Coleta de informacoes ───────────────────────────────────────────────────
-
-Write-Host "[semente] Preencha as informacoes do projeto:" -ForegroundColor Green
-Write-Host ""
-
-$projectName = ""
-while ($projectName -eq "") {
-    $projectName = Ask "Nome do projeto (ex: FIIWatch)"
-    if ($projectName -eq "") {
-        Write-Host "[semente] Nome do projeto e obrigatorio." -ForegroundColor Red
+    Import-Defaults
+    if ($script:DefaultsFile -ne "") {
+        Write-Log "Defaults locais carregados de: $($script:DefaultsFile)"
     }
-}
 
-$slugSugerido  = $projectName.ToLower() -replace "\s+", "-"
-$projectSlug   = Ask "Slug / path base" $slugSugerido
-$description   = Ask "Descricao curta do projeto" "A DEFINIR"
-$backendPreset = Select-Backend
-$backend       = $backendPreset.Name
+    # ─── Etapa 1/5: Projeto ──────────────────────────────────────────────────
 
-Write-Host ""
-Write-Host "[semente] Onde este projeto vai ficar hospedado?" -ForegroundColor Green
-Write-Host "  1) GitHub"
-Write-Host "  2) GitLab (interno/self-hosted)"
-Write-Host "  3) Outro    (informar manualmente)"
-$platformChoice = Ask "Escolha uma opcao (1/2/3)" "1"
+    Show-Step "1/5" "Projeto"
 
-switch ($platformChoice) {
-    "2" {
-        $platform = "GitLab"
-        $gitDomain = Ask "Dominio do GitLab (ex: gitlab.empresa.com.br)" $gitlabDomain
-        $empresaDefault = $gitlabEmpresa
-        $groupExample = if ($gitlabGroupExample -ne "") { $gitlabGroupExample } else { "grupo/projetos" }
+    $projectName = ""
+    while ($projectName -eq "") {
+        $projectName = Ask "Nome do projeto (ex: FIIWatch)"
+        if ($projectName -eq "") {
+            Write-Err "Nome do projeto e obrigatorio."
+        }
     }
-    "3" {
-        $platform = Ask "Plataforma (GitHub/GitLab)" "GitHub"
-        $gitDomain = Ask "Dominio (ex: github.com, gitlab.empresa.com.br)" "github.com"
-        $empresaDefault = ""
-        $groupExample = "organizacao/projeto"
+
+    $slugSugerido = $projectName.ToLower() -replace "\s+", "-"
+    $projectSlug  = Ask "Slug / path base" $slugSugerido
+    $description  = Ask "Descricao curta do projeto" "A DEFINIR"
+
+    # ─── Etapa 2/5: Stack ────────────────────────────────────────────────────
+
+    Show-Step "2/5" "Stack"
+    $backendPreset = Select-Backend
+    $backend       = $backendPreset.Name
+
+    # ─── Etapa 3/5: Git / hospedagem ─────────────────────────────────────────
+
+    Show-Step "3/5" "Git / hospedagem"
+
+    Write-Host ""
+    Write-Log "Onde este projeto vai ficar hospedado?"
+    Write-Host "  1) GitHub"
+    Write-Host "  2) GitLab (interno/self-hosted)"
+    Write-Host "  3) Outro    (informar manualmente)"
+    $platformChoice = Ask "Escolha uma opcao (1/2/3)" "1"
+
+    switch ($platformChoice) {
+        "2" {
+            $platform = "GitLab"
+            $gitDomain = Ask "Dominio do GitLab (ex: gitlab.empresa.com.br)" $script:GitlabDomain
+            $empresaDefault = $script:GitlabEmpresa
+            $groupExample = if ($script:GitlabGroupExample -ne "") { $script:GitlabGroupExample } else { "grupo/projetos" }
+        }
+        "3" {
+            $platform = Ask "Plataforma (GitHub/GitLab)" "GitHub"
+            $gitDomain = Ask "Dominio (ex: github.com, gitlab.empresa.com.br)" "github.com"
+            $empresaDefault = ""
+            $groupExample = "organizacao/projeto"
+        }
+        default {
+            $platform = "GitHub"
+            $gitDomain = "github.com"
+            $empresaDefault = "Pessoal"
+            $groupExample = "seu-usuario"
+        }
     }
-    default {
-        $platform = "GitHub"
-        $gitDomain = "github.com"
-        $empresaDefault = "Pessoal"
-        $groupExample = "seu-usuario"
+
+    $gitGroup = Ask "Organizacao/Grupo (ex: ${groupExample})"
+    $empresa  = Ask "Titular da licenca (empresa ou nome)" $empresaDefault
+
+    # ─── Etapa 4/5: URLs por ambiente ────────────────────────────────────────
+
+    Show-Step "4/5" "URLs por ambiente"
+
+    $urlDev  = Ask "URL de DEV  (ex: http://dev.servidor.com.br/${projectSlug})" "A DEFINIR"
+    $urlHml  = Ask "URL de HML  (ex: http://hml.servidor.com.br/${projectSlug})" "A DEFINIR"
+    $urlProd = Ask "URL de PROD (ex: https://app.servidor.com.br/${projectSlug})" "A DEFINIR"
+
+    # ─── Etapa 5/5: Mantenedor ───────────────────────────────────────────────
+
+    Show-Step "5/5" "Mantenedor"
+
+    $maintainer = Ask "Mantenedor (nome)" $script:MaintainerDefault
+
+    $email = ""
+    while ($email -eq "") {
+        $email = Ask "Email do mantenedor (obrigatorio)" $script:MaintainerEmailDefault
+        if ($email -eq "") {
+            Write-Err "Email e obrigatorio."
+        }
     }
-}
 
-$gitGroup = Ask "Organizacao/Grupo (ex: ${groupExample})"
-$empresa  = Ask "Titular da licenca (empresa ou nome)" $empresaDefault
+    $today = Get-Date -Format "yyyy-MM-dd"
 
-$devDefault    = "A DEFINIR"
-$hmlDefault    = "A DEFINIR"
-$prodDefault   = "A DEFINIR"
+    # ─── Valores derivados conforme a plataforma ─────────────────────────────
 
-$urlDev        = Ask "URL de DEV  (ex: http://dev.servidor.com.br/${projectSlug})" $devDefault
-$urlHml        = Ask "URL de HML  (ex: http://hml.servidor.com.br/${projectSlug})" $hmlDefault
-$urlProd       = Ask "URL de PROD (ex: https://app.servidor.com.br/${projectSlug})" $prodDefault
-$maintainer    = Ask "Mantenedor (nome)" $maintainerDefault
-
-$email = ""
-while ($email -eq "") {
-    $email = Ask "Email do mantenedor (obrigatorio)" $maintainerEmailDefault
-    if ($email -eq "") {
-        Write-Host "[semente] Email e obrigatorio." -ForegroundColor Red
-    }
-}
-
-$today = Get-Date -Format "yyyy-MM-dd"
-
-# ─── Valores derivados conforme a plataforma ─────────────────────────────────
-
-if ($platform -eq "GitHub") {
-    $gitCloneUrl       = "git@${gitDomain}:${gitGroup}/${projectSlug}.git"
-    $pipelineBadgeUrl  = "https://${gitDomain}/${gitGroup}/${projectSlug}/actions/workflows/ci.yml/badge.svg"
-    $pipelineLinkUrl   = "https://${gitDomain}/${gitGroup}/${projectSlug}/actions"
-    $ciPlatformLabel   = "GitHub Actions"
-    $ciConfigFile      = ".github/workflows/ci.yml"
-    $mrOrPr            = "Pull Request"
-    $gitAccessLine     = "Acesso a conta no GitHub (``${gitDomain}``)"
-} else {
-    $gitCloneUrl       = "git@${gitDomain}:${gitGroup}/${projectSlug}.git"
-    $pipelineBadgeUrl  = "https://${gitDomain}/${gitGroup}/${projectSlug}/badges/main/pipeline.svg"
-    $pipelineLinkUrl   = "https://${gitDomain}/${gitGroup}/${projectSlug}/-/pipelines"
-    $ciPlatformLabel   = "GitLab CI"
-    $ciConfigFile      = ".gitlab-ci.yml"
-    $mrOrPr            = "Merge Request"
-    $gitAccessLine     = "Acesso ao GitLab (``${gitDomain}``)"
-}
-
-if ($empresa -ne "") {
-    $licencaTexto = "Proprietária, ${empresa}. Uso interno."
-} else {
-    $licencaTexto = "Definir licença (ex.: MIT, Apache 2.0) antes da publicação."
-}
-
-# ─── Copia do template ───────────────────────────────────────────────────────
-
-Write-Host ""
-Write-Host "[semente] Plantando a estrutura do projeto..." -ForegroundColor Green
-
-$items = Get-ChildItem -Path $templatePath -Force
-foreach ($item in $items) {
-    if ($item.Name -eq ".git") { continue }
-    $dest = Join-Path "." $item.Name
-    if (Test-Path $dest) {
-        Remove-Item -Path $dest -Recurse -Force
-    }
-    Copy-Item -Path $item.FullName -Destination $dest -Recurse -Force
-}
-
-# ─── Substituicao de placeholders ───────────────────────────────────────────
-
-Write-Host "[semente] Preenchendo placeholders..." -ForegroundColor Green
-
-$replacements = @{
-    "[NOME_DO_PROJETO]"              = $projectName
-    "[nome-app]"                     = $projectSlug
-    "[projeto]"                      = $projectSlug
-    "[CONFIRMAR_URL_DEV]"            = $urlDev
-    "[CONFIRMAR_URL_HML]"            = $urlHml
-    "[CONFIRMAR_URL_PROD]"           = $urlProd
-    "[URL_DEV]"                      = $urlDev
-    "[URL_HML]"                      = $urlHml
-    "[URL_PROD]"                     = $urlProd
-    "[BACKEND]"                      = $backend
-    "[BACKEND_INSTALL_CMD]"          = $backendPreset.Install
-    "[BACKEND_DEV_CMD]"              = $backendPreset.Dev
-    "[BACKEND_BUILD_CMD]"            = $backendPreset.Build
-    "[BACKEND_TEST_CMD]"             = $backendPreset.Test
-    "[BACKEND_MIGRATE_CMD]"          = $backendPreset.Migrate
-    "[BACKEND_SEED_CMD]"             = $backendPreset.Seed
-    "[PIPELINE_BADGE_URL]"           = $pipelineBadgeUrl
-    "[PIPELINE_LINK_URL]"            = $pipelineLinkUrl
-    "[CI_PLATFORM_LABEL]"            = $ciPlatformLabel
-    "[CI_CONFIG_FILE]"               = $ciConfigFile
-    "[GIT_CLONE_URL]"                = $gitCloneUrl
-    "[GIT_ACCESS_LINE]"              = $gitAccessLine
-    "[MR_OR_PR]"                     = $mrOrPr
-    "[LICENCA_TEXTO]"                = $licencaTexto
-    "[NOME_MANTENEDOR]"              = $maintainer
-    "[EMAIL_MANTENEDOR]"             = $email
-    "[DESCRICAO_CURTA]"              = $description
-    "[DESCRICAO_DETALHADA]"          = $description
-    "YYYY-MM-DD"                     = $today
-}
-
-$filesToProcess = @(
-    ".\CLAUDE.md",
-    ".\README.md",
-    ".\CHANGELOG.md",
-    ".\AGENTS.md",
-    ".\specs\constitution.md",
-    ".\.claude\rules\deploy.md",
-    ".\.claude\rules\database.md"
-)
-
-foreach ($file in $filesToProcess) {
-    Replace-InFile -FilePath $file -Replacements $replacements
-}
-
-# ─── Inicializa git se necessario ────────────────────────────────────────────
-
-if (-not (Test-Path ".\.git")) {
-    Write-Host "[semente] Inicializando repositorio git..." -ForegroundColor Green
-    git init | Out-Null
-    git checkout -b develop 2>$null | Out-Null
-}
-
-# ─── Headroom (compressao de contexto) ───────────────────────────────────────
-# Habilitado por padrao. Desativar com: $env:SEMENTE_DISABLE_HEADROOM = "1"
-
-if ($env:SEMENTE_DISABLE_HEADROOM -ne "1") {
-    if (Get-Command headroom -ErrorAction SilentlyContinue) {
-        Write-Host "[semente] Headroom ja instalado - wrapper .\scripts\dev-claude.ps1 pronto pra uso." -ForegroundColor Green
+    if ($platform -eq "GitHub") {
+        $gitCloneUrl       = "git@${gitDomain}:${gitGroup}/${projectSlug}.git"
+        $pipelineBadgeUrl  = "https://${gitDomain}/${gitGroup}/${projectSlug}/actions/workflows/ci.yml/badge.svg"
+        $pipelineLinkUrl   = "https://${gitDomain}/${gitGroup}/${projectSlug}/actions"
+        $ciPlatformLabel   = "GitHub Actions"
+        $ciConfigFile      = ".github/workflows/ci.yml"
+        $mrOrPr            = "Pull Request"
+        $gitAccessLine     = "Acesso a conta no GitHub (``${gitDomain}``)"
     } else {
-        Write-Host "[semente] Tentando instalar Headroom (compressao de contexto)..." -ForegroundColor Green
-        if (Get-Command pip -ErrorAction SilentlyContinue) {
-            try {
-                pip install "headroom-ai[all]" --quiet
-                Write-Host "[semente] Headroom instalado com sucesso." -ForegroundColor Green
-            } catch {
-                Write-Host "[semente] Nao foi possivel instalar o Headroom automaticamente." -ForegroundColor Yellow
-                Write-Host "[semente] Instale manualmente: pip install ""headroom-ai[all]""" -ForegroundColor Yellow
-            }
-        } else {
-            Write-Host "[semente] pip nao encontrado. Instale o Headroom manualmente se quiser usa-lo." -ForegroundColor Yellow
-        }
+        $gitCloneUrl       = "git@${gitDomain}:${gitGroup}/${projectSlug}.git"
+        $pipelineBadgeUrl  = "https://${gitDomain}/${gitGroup}/${projectSlug}/badges/main/pipeline.svg"
+        $pipelineLinkUrl   = "https://${gitDomain}/${gitGroup}/${projectSlug}/-/pipelines"
+        $ciPlatformLabel   = "GitLab CI"
+        $ciConfigFile      = ".gitlab-ci.yml"
+        $mrOrPr            = "Merge Request"
+        $gitAccessLine     = "Acesso ao GitLab (``${gitDomain}``)"
     }
-} else {
-    Write-Host "[semente] Headroom desativado (SEMENTE_DISABLE_HEADROOM=1)." -ForegroundColor Yellow
+
+    if ($empresa -ne "") {
+        $licencaTexto = "Proprietária, ${empresa}. Uso interno."
+    } else {
+        $licencaTexto = "Definir licença (ex.: MIT, Apache 2.0) antes da publicação."
+    }
+
+    # ─── Resumo + confirmacao antes de gravar ────────────────────────────────
+
+    Write-Host ""
+    Write-Log "Resumo do plantio:"
+    Write-Host ""
+    Write-Host "  Projeto   : ${projectName}" -ForegroundColor White
+    Write-Host "  Descricao : ${description}" -ForegroundColor White
+    Write-Host "  Path base : /${projectSlug}/" -ForegroundColor White
+    Write-Host "  Backend   : ${backend}" -ForegroundColor White
+    Write-Host "  Plataforma: ${platform} (${gitDomain})" -ForegroundColor White
+    Write-Host "  Mantenedor: ${maintainer} <${email}>" -ForegroundColor White
+    Write-Host "  DEV       : ${urlDev}" -ForegroundColor White
+    Write-Host "  HML       : ${urlHml}" -ForegroundColor White
+    Write-Host "  PROD      : ${urlProd}" -ForegroundColor White
+    Write-Host ""
+
+    $confirmWrite = Ask "Confirmar e gravar os arquivos? (S/n)" "S"
+    if ($confirmWrite.ToUpper() -eq "N") {
+        Write-Warn "Operacao cancelada. Nenhum arquivo foi criado."
+        return
+    }
+
+    # ─── Copia do template ───────────────────────────────────────────────────
+
+    Write-Host ""
+    Write-Log "Plantando a estrutura do projeto..."
+
+    $items = Get-ChildItem -Path $templatePath -Force
+    foreach ($item in $items) {
+        if ($item.Name -eq ".git") { continue }
+        $dest = Join-Path "." $item.Name
+        if (Test-Path $dest) {
+            Remove-Item -Path $dest -Recurse -Force
+        }
+        Copy-Item -Path $item.FullName -Destination $dest -Recurse -Force
+    }
+
+    # ─── Substituicao de placeholders ────────────────────────────────────────
+    # PARIDADE: manter identico a aliases/linux/semente.sh (REPLACEMENTS)
+
+    Write-Log "Preenchendo placeholders..."
+
+    $replacements = @{
+        "[NOME_DO_PROJETO]"              = $projectName
+        "[nome-app]"                     = $projectSlug
+        "[projeto]"                      = $projectSlug
+        "[CONFIRMAR_URL_DEV]"            = $urlDev
+        "[CONFIRMAR_URL_HML]"            = $urlHml
+        "[CONFIRMAR_URL_PROD]"           = $urlProd
+        "[URL_DEV]"                      = $urlDev
+        "[URL_HML]"                      = $urlHml
+        "[URL_PROD]"                     = $urlProd
+        "[BACKEND]"                      = $backend
+        "[BACKEND_INSTALL_CMD]"          = $backendPreset.Install
+        "[BACKEND_DEV_CMD]"              = $backendPreset.Dev
+        "[BACKEND_BUILD_CMD]"            = $backendPreset.Build
+        "[BACKEND_TEST_CMD]"             = $backendPreset.Test
+        "[BACKEND_MIGRATE_CMD]"          = $backendPreset.Migrate
+        "[BACKEND_SEED_CMD]"             = $backendPreset.Seed
+        "[PIPELINE_BADGE_URL]"           = $pipelineBadgeUrl
+        "[PIPELINE_LINK_URL]"            = $pipelineLinkUrl
+        "[CI_PLATFORM_LABEL]"            = $ciPlatformLabel
+        "[CI_CONFIG_FILE]"               = $ciConfigFile
+        "[GIT_CLONE_URL]"                = $gitCloneUrl
+        "[GIT_ACCESS_LINE]"              = $gitAccessLine
+        "[MR_OR_PR]"                     = $mrOrPr
+        "[LICENCA_TEXTO]"                = $licencaTexto
+        "[NOME_MANTENEDOR]"              = $maintainer
+        "[EMAIL_MANTENEDOR]"             = $email
+        "[DESCRICAO_CURTA]"              = $description
+        "[DESCRICAO_DETALHADA]"          = $description
+        "YYYY-MM-DD"                     = $today
+    }
+
+    $filesToProcess = @(
+        ".\CLAUDE.md",
+        ".\README.md",
+        ".\CHANGELOG.md",
+        ".\AGENTS.md",
+        ".\specs\constitution.md",
+        ".\.claude\rules\deploy.md",
+        ".\.claude\rules\database.md"
+    )
+
+    foreach ($file in $filesToProcess) {
+        Update-FileContent -FilePath $file -Replacements $replacements
+    }
+
+    # ─── Inicializa git se necessario ────────────────────────────────────────
+
+    if (-not (Test-Path ".\.git")) {
+        Write-Log "Inicializando repositorio git..."
+        git init | Out-Null
+        git checkout -b develop 2>$null | Out-Null
+    }
+
+    # ─── Headroom (compressao de contexto) ───────────────────────────────────
+    # Habilitado por padrao. Desativar com: $env:SEMENTE_DISABLE_HEADROOM = "1"
+
+    if ($env:SEMENTE_DISABLE_HEADROOM -ne "1") {
+        if (Get-Command headroom -ErrorAction SilentlyContinue) {
+            Write-Log "Headroom ja instalado - wrapper .\scripts\dev-claude.ps1 pronto pra uso."
+        } else {
+            Write-Log "Tentando instalar Headroom (compressao de contexto)..."
+            if (Get-Command pip -ErrorAction SilentlyContinue) {
+                try {
+                    pip install "headroom-ai[all]" --quiet
+                    Write-Log "Headroom instalado com sucesso."
+                } catch {
+                    Write-Warn "Nao foi possivel instalar o Headroom automaticamente."
+                    Write-Warn "Instale manualmente: pip install ""headroom-ai[all]"""
+                }
+            } else {
+                Write-Warn "pip nao encontrado. Instale o Headroom manualmente se quiser usa-lo."
+            }
+        }
+    } else {
+        Write-Log "Headroom desativado (SEMENTE_DISABLE_HEADROOM=1)."
+    }
+
+    # ─── Encerramento ────────────────────────────────────────────────────────
+
+    Write-Host ""
+    Write-Host "[semente] ============================================" -ForegroundColor Green
+    Write-Host "[semente]   Projeto plantado com sucesso!" -ForegroundColor Green
+    Write-Host "[semente] ============================================" -ForegroundColor Green
+    Write-Host ""
+    Write-Host "[semente] Proximos passos:" -ForegroundColor Cyan
+    Write-Host "  1. Revise o CLAUDE.md e ajuste o que faltar" -ForegroundColor White
+    Write-Host "  2. Revise o README.md (estrutura de pastas, stack)" -ForegroundColor White
+    Write-Host "  3. Crie o .env a partir do .env.example" -ForegroundColor White
+    Write-Host "  4. Abra o Claude Code: .\scripts\dev-claude.ps1 (ou apenas: claude)" -ForegroundColor White
+    Write-Host ""
 }
 
-# ─── Resumo final ────────────────────────────────────────────────────────────
+# ─── Comando: update ─────────────────────────────────────────────────────────
 
-Write-Host ""
-Write-Host "[semente] ============================================" -ForegroundColor Green
-Write-Host "[semente]   Projeto plantado com sucesso!" -ForegroundColor Green
-Write-Host "[semente] ============================================" -ForegroundColor Green
-Write-Host ""
-Write-Host "  Projeto   : ${projectName}" -ForegroundColor White
-Write-Host "  Path base : /${projectSlug}/" -ForegroundColor White
-Write-Host "  Backend   : ${backend}" -ForegroundColor White
-Write-Host "  Plataforma: ${platform} (${gitDomain})" -ForegroundColor White
-Write-Host "  Mantenedor: ${maintainer} <${email}>" -ForegroundColor White
-Write-Host "  DEV       : ${urlDev}" -ForegroundColor White
-Write-Host "  HML       : ${urlHml}" -ForegroundColor White
-Write-Host "  PROD      : ${urlProd}" -ForegroundColor White
-Write-Host ""
-Write-Host "[semente] Proximos passos:" -ForegroundColor Cyan
-Write-Host "  1. Revise o CLAUDE.md e ajuste o que faltar" -ForegroundColor White
-Write-Host "  2. Revise o README.md (estrutura de pastas, stack)" -ForegroundColor White
-Write-Host "  3. Crie o .env a partir do .env.example" -ForegroundColor White
-Write-Host "  4. Abra o Claude Code: .\scripts\dev-claude.ps1 (ou apenas: claude)" -ForegroundColor White
-Write-Host ""
+function Invoke-Update {
+    if (-not (Test-Path (Join-Path $sementeRoot ".git"))) {
+        Write-Err "Instalacao sem repositorio git em: $sementeRoot"
+        Write-Warn "Reinstale com o install.ps1 para habilitar o update."
+        return $false
+    }
+    Write-Log "Atualizando o semente em: $sementeRoot"
+    git -C $sementeRoot pull --ff-only | Out-Host
+    if ($LASTEXITCODE -eq 0) {
+        Write-Log "Semente atualizado."
+        return $true
+    } else {
+        Write-Warn "Nao foi possivel atualizar (mudancas locais ou sem rede?)."
+        return $false
+    }
+}
+
+# ─── Comando: config ─────────────────────────────────────────────────────────
+
+function Invoke-Config {
+    Import-Defaults
+    if ($script:DefaultsFile -ne "") {
+        Write-Log "Defaults atuais carregados de: $($script:DefaultsFile)"
+    } else {
+        Write-Log "Nenhum semente.defaults encontrado; criando um novo."
+    }
+    Write-Log "Preencha os defaults pessoais (Enter mantem o valor atual):"
+    Write-Host ""
+
+    $m   = Ask "Mantenedor (nome)" $script:MaintainerDefault
+    $e   = Ask "Email do mantenedor" $script:MaintainerEmailDefault
+    $d   = Ask "Dominio do GitLab interno (ex: gitlab.empresa.com.br)" $script:GitlabDomain
+    $emp = Ask "Empresa (titular de licenca)" $script:GitlabEmpresa
+    $g   = Ask "Exemplo de grupo GitLab (ex: grupo/projetos)" $script:GitlabGroupExample
+
+    $target = Join-Path $env:APPDATA "semente\semente.defaults"
+    New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+    $content = @(
+        "# Defaults pessoais do semente (gerado por: semente config)",
+        "MAINTAINER_DEFAULT=`"$m`"",
+        "MAINTAINER_EMAIL_DEFAULT=`"$e`"",
+        "GITLAB_DOMAIN=`"$d`"",
+        "GITLAB_EMPRESA=`"$emp`"",
+        "GITLAB_GROUP_EXAMPLE=`"$g`""
+    ) -join "`n"
+    Set-Content -Path $target -Value $content -Encoding UTF8
+    Write-Host ""
+    Write-Log "Defaults gravados em: $target"
+}
+
+# ─── Comando: doctor ─────────────────────────────────────────────────────────
+
+function Invoke-Doctor {
+    Write-Log "Diagnostico da instalacao:"
+    Write-Host ""
+    $critical = $false
+
+    if (Test-Path $templatePath) {
+        Write-Ok "Templates encontrados: $templatePath"
+        foreach ($f in @("CLAUDE.md", "README.md", "specs\constitution.md", ".claude\rules")) {
+            if (Test-Path (Join-Path $templatePath $f)) {
+                Write-Ok "templates\$f"
+            } else {
+                Write-Fail "templates\$f ausente"
+                $critical = $true
+            }
+        }
+    } else {
+        Write-Fail "Templates nao encontrados em: $templatePath"
+        $critical = $true
+    }
+
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        Write-Ok "git disponivel"
+    } else {
+        Write-Fail "git nao encontrado no PATH"
+        $critical = $true
+    }
+
+    Import-Defaults
+    if ($script:DefaultsFile -ne "") {
+        Write-Ok "Defaults pessoais: $($script:DefaultsFile)"
+    } else {
+        Write-Avi "Nenhum semente.defaults (opcional; crie com: semente config)"
+    }
+
+    if (Get-Command headroom -ErrorAction SilentlyContinue) {
+        Write-Ok "headroom instalado"
+    } else {
+        Write-Avi "headroom nao instalado (opcional; instalado automaticamente no plantio)"
+    }
+
+    if (Get-Command semente -ErrorAction SilentlyContinue) {
+        Write-Ok "alias 'semente' resolvido no PATH"
+    } else {
+        Write-Avi "alias 'semente' nao encontrado no PATH (rode o install.ps1)"
+    }
+
+    if (Get-Command pip -ErrorAction SilentlyContinue) {
+        Write-Ok "pip disponivel"
+    } else {
+        Write-Avi "pip nao encontrado (necessario so para instalar o Headroom)"
+    }
+
+    Write-Host ""
+    if (-not $critical) {
+        Write-Log "Tudo pronto pra plantar."
+        return $true
+    } else {
+        Write-Err "Ha problemas criticos acima; corrija antes de plantar."
+        return $false
+    }
+}
+
+# ─── Comando: help ───────────────────────────────────────────────────────────
+
+function Show-Help {
+    Write-Host @"
+  Uso: semente [comando]
+
+  Comandos:
+    (nenhum)              Abre o menu interativo
+    plantar | new | init  Planta a estrutura de projeto no diretorio atual
+    update                Atualiza o semente (git pull na instalacao)
+    config                Cria/edita os defaults pessoais (semente.defaults)
+    doctor                Diagnostico da instalacao
+    help                  Esta ajuda
+
+  Variaveis de ambiente:
+    SEMENTE_TEMPLATE_PATH     Caminho alternativo para os templates
+    SEMENTE_DEFAULTS          Caminho alternativo para o semente.defaults
+    SEMENTE_DISABLE_HEADROOM  =1 desativa a instalacao do Headroom no plantio
+
+  Repositorio: https://github.com/dasilva95Ro/Semente
+"@
+}
+
+# ─── Menu principal ──────────────────────────────────────────────────────────
+
+function Show-MainMenu {
+    while ($true) {
+        Write-Host ""
+        Write-Host "  O que deseja fazer?"
+        Write-Host ""
+        Write-Host "  1) Plantar projeto novo (neste diretorio)"
+        Write-Host "  2) Atualizar o semente (git pull)"
+        Write-Host "  3) Configurar defaults pessoais"
+        Write-Host "  4) Diagnostico (doctor)"
+        Write-Host "  5) Sobre / ajuda"
+        Write-Host "  0) Sair"
+        Write-Host ""
+        $op = Ask "Opcao"
+        switch ($op) {
+            "1" { Invoke-Plantar; return }
+            "2" { Invoke-Update | Out-Null }
+            "3" { Invoke-Config }
+            "4" { Invoke-Doctor | Out-Null }
+            "5" { Show-Help }
+            { $_ -in "0", "q", "Q" } { Write-Log "Ate mais!"; return }
+            default { Write-Warn "Opcao invalida." }
+        }
+    }
+}
+
+# ─── Dispatch ────────────────────────────────────────────────────────────────
+
+Show-Banner
+
+$command = if ($CmdArgs -and $CmdArgs.Count -gt 0) { $CmdArgs[0].ToLower() } else { "" }
+
+switch ($command) {
+    { $_ -in "plantar", "new", "init" } { Invoke-Plantar }
+    "update" { if (-not (Invoke-Update)) { exit 1 } }
+    "config" { Invoke-Config }
+    "doctor" { if (-not (Invoke-Doctor)) { exit 1 } }
+    { $_ -in "help", "-h", "--help" } { Show-Help }
+    "" { Show-MainMenu }
+    default {
+        Write-Err "Comando desconhecido: $command"
+        Show-Help
+        exit 1
+    }
+}
