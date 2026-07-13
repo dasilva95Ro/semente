@@ -135,14 +135,43 @@ Windows: adicionar `...\semente\aliases\windows` ao PATH do usuário e liberar s
 
 ## 🌱 Uso do `semente`
 
+Digitar `semente` no terminal (Windows ou Linux) abre o menu interativo:
+
+```text
+  🌱  S E M E N T E
+  ────────────────────────────────────────
+
+  O que deseja fazer?
+
+  1) Plantar projeto novo (neste diretorio)
+  2) Atualizar o semente (git pull)
+  3) Configurar defaults pessoais
+  4) Diagnostico (doctor)
+  5) Sobre / ajuda
+  0) Sair
+```
+
+Cada ação também existe como subcomando direto:
+
+| Comando | Ação |
+|---|---|
+| `semente` | Abre o menu interativo |
+| `semente plantar` (aliases: `new`, `init`) | Planta a estrutura de projeto no diretório atual |
+| `semente update` | Atualiza o semente (`git pull` na instalação) |
+| `semente config` | Cria/edita os defaults pessoais (`semente.defaults`) |
+| `semente doctor` | Diagnóstico da instalação (`[ OK ]` / `[FALHA]` / `[AVISO]`) |
+| `semente help` | Ajuda e variáveis de ambiente |
+
+### Plantando um projeto
+
 Dentro da raiz de um projeto novo (vazio ou em estágio inicial):
 
 ```bash
 cd ~/projetos/novo-projeto    # ou caminho equivalente no Windows
-semente
+semente plantar
 ```
 
-O script pergunta interativamente: nome do projeto, slug, descrição, backend, plataforma (GitHub/GitLab/outro), grupo, URLs por ambiente, mantenedor. No final, copia o `templates/` inteiro e substitui todos os placeholders automaticamente, incluindo inicializar o `git` na branch `develop`.
+O plantio pergunta em **5 etapas**: Projeto (nome, slug, descrição), Stack (menu de backend), Git/hospedagem (GitHub/GitLab/outro), URLs por ambiente e Mantenedor. O backend é escolhido em um menu com presets — **NestJS, Spring Boot, FastAPI, Express, Go, Ruby, R** ou **Outro** (digitando o nome livremente) — e cada preset preenche os comandos de install/dev/build/test/migrate/seed correspondentes nos arquivos gerados. No final, o script mostra um **resumo e pede confirmação antes de gravar qualquer arquivo**; só então copia o `templates/` inteiro, substitui todos os placeholders e inicializa o `git` na branch `develop`.
 
 O projeto plantado já vem com a espinha dorsal de **Spec-Driven Development (SDD)**:
 
@@ -154,7 +183,7 @@ O `CLAUDE.md` e o `AGENTS.md` gerados já instruem o agente a **ler `specs/const
 
 ### Defaults pessoais/corporativos
 
-O repositório público é **neutro**: não traz nome de mantenedor nem domínio de empresa embutidos. Para pré-preencher esses campos nos prompts, crie um arquivo de defaults **local** (gitignored) a partir do exemplo:
+O repositório público é **neutro**: não traz nome de mantenedor nem domínio de empresa embutidos. Para pré-preencher esses campos nos prompts, rode `semente config` (cria/edita o arquivo interativamente) ou crie um arquivo de defaults **local** (gitignored) a partir do exemplo:
 
 ```bash
 cp aliases/semente.defaults.example aliases/semente.defaults
@@ -201,3 +230,12 @@ A path-scoping das rules economiza tokens: regras de deploy só entram em contex
 /plugin marketplace add upstash/context7
 /plugin install context7@context7
 ```
+
+---
+
+## 🔗 Indicações
+
+Projetos que inspiram e complementam o semente:
+
+- [headroom](https://github.com/headroomlabs-ai/headroom) — compressão de contexto para agentes de IA (menos tokens, mesmas respostas). **Já integrado ao semente**: o plantio tenta instalá-lo automaticamente e o wrapper `scripts/dev-claude` o utiliza para abrir o Claude Code.
+- [stop-slop](https://github.com/hardikpandya/stop-slop) — skill para remover "AI tells" da prosa gerada por agentes (frases prontas, clichês estruturais, ritmo monótono). Útil em projetos com conteúdo escrito por IA.
