@@ -138,7 +138,7 @@ done
 
 SLUG_SUGERIDO=$(echo "$PROJECT_NAME" | tr '[:upper:]' '[:lower:]' | tr -s ' ' '-')
 PROJECT_SLUG=$(ask "Slug / path base" "$SLUG_SUGERIDO")
-DESCRIPTION=$(ask "Descricao curta do projeto")
+DESCRIPTION=$(ask "Descricao curta do projeto" "A DEFINIR")
 BACKEND=$(ask "Backend (NestJS / Spring Boot / outro)" "NestJS")
 
 echo ""
@@ -254,7 +254,8 @@ declare -A REPLACEMENTS=(
     ["[LICENCA_TEXTO]"]="$LICENCA_TEXTO"
     ["[NOME_MANTENEDOR]"]="$MAINTAINER"
     ["[EMAIL_MANTENEDOR]"]="$EMAIL"
-    ["[Descricao curta"]="$DESCRIPTION"
+    ["[DESCRICAO_CURTA]"]="$DESCRIPTION"
+    ["[DESCRICAO_DETALHADA]"]="$DESCRIPTION"
     ["YYYY-MM-DD"]="$TODAY"
 )
 

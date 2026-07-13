@@ -10,7 +10,7 @@ com `constitution.md` preenchido, **avise o usuário em vez de prosseguir**. Em 
 conflito, a constituição prevalece sobre este arquivo.
 
 ## Visão geral
-[Descrever em 2-3 frases: o que é o projeto, quem usa, qual problema resolve]
+[DESCRICAO_CURTA]
 
 ## Stack
 - **Frontend**: Vite + React + TypeScript

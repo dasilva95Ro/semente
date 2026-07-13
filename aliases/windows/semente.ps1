@@ -138,7 +138,7 @@ while ($projectName -eq "") {
 
 $slugSugerido  = $projectName.ToLower() -replace "\s+", "-"
 $projectSlug   = Ask "Slug / path base" $slugSugerido
-$description   = Ask "Descricao curta do projeto"
+$description   = Ask "Descricao curta do projeto" "A DEFINIR"
 $backend       = Ask "Backend (NestJS / Spring Boot / outro)" "NestJS"
 
 Write-Host ""
@@ -258,9 +258,9 @@ $replacements = @{
     "[LICENCA_TEXTO]"                = $licencaTexto
     "[NOME_MANTENEDOR]"              = $maintainer
     "[EMAIL_MANTENEDOR]"             = $email
-    "[Descricao curta"               = $description
+    "[DESCRICAO_CURTA]"              = $description
+    "[DESCRICAO_DETALHADA]"          = $description
     "YYYY-MM-DD"                     = $today
-    "0.1.0] - YYYY-MM-DD"           = "0.1.0] - ${today}"
 }
 
 $filesToProcess = @(

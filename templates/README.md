@@ -1,6 +1,6 @@
 # [NOME_DO_PROJETO]
 
-> [Descrição curta em 1-2 frases. O que é, pra quê serve, quem usa.]
+> [DESCRICAO_CURTA]
 
 [![Pipeline]([PIPELINE_BADGE_URL])]([PIPELINE_LINK_URL])
 [![Versão](https://img.shields.io/badge/versão-1.0.0-blue.svg)](./CHANGELOG.md)
@@ -26,7 +26,7 @@
 
 ## 🎯 Visão geral
 
-[Parágrafo explicativo do projeto: contexto, problema que resolve, decisões de arquitetura principais.]
+[DESCRICAO_DETALHADA]
 
 **URLs por ambiente**:
 - DEV: [URL_DEV]
