@@ -115,7 +115,7 @@ Aplicação disponível em `http://localhost:3000/[nome-app]/`.
 ## 📜 Comandos
 
 <!-- Comandos principais preenchidos pelo semente conforme o backend escolhido.
-     As demais linhas são exemplos Node — ajustar à sua stack. -->
+     As demais linhas são exemplos Node; ajustar à sua stack. -->
 
 ### Desenvolvimento
 | Comando | Descrição |
