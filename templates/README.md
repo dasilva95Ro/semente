@@ -38,7 +38,7 @@
 ## 🛠️ Stack
 
 - **Frontend**: Vite + React + TypeScript
-- **Backend**: NestJS + TypeORM
+- **Backend**: [BACKEND]
 - **Banco (PROD)**: PostgreSQL 16
 - **Banco (DEV)**: SQLite
 - **CI/CD**: [CI_PLATFORM_LABEL]
@@ -94,18 +94,18 @@ git clone [GIT_CLONE_URL]
 cd [projeto]
 
 # 2. Instalar dependências
-pnpm install --frozen-lockfile
+[BACKEND_INSTALL_CMD]
 
 # 3. Criar arquivo .env
 cp .env.example .env
 vi .env  # ajustar valores locais
 
 # 4. Inicializar banco de desenvolvimento (SQLite)
-pnpm run db:migrate
-pnpm run db:seed
+[BACKEND_MIGRATE_CMD]
+[BACKEND_SEED_CMD]
 
 # 5. Subir aplicação
-pnpm run dev
+[BACKEND_DEV_CMD]
 ```
 
 Aplicação disponível em `http://localhost:3000/[nome-app]/`.
@@ -114,11 +114,14 @@ Aplicação disponível em `http://localhost:3000/[nome-app]/`.
 
 ## 📜 Comandos
 
+<!-- Comandos principais preenchidos pelo semente conforme o backend escolhido.
+     As demais linhas são exemplos Node — ajustar à sua stack. -->
+
 ### Desenvolvimento
 | Comando | Descrição |
 |---|---|
-| `pnpm run dev` | Sobe app em modo watch |
-| `pnpm run build` | Build de produção |
+| `[BACKEND_DEV_CMD]` | Sobe app em modo watch |
+| `[BACKEND_BUILD_CMD]` | Build de produção |
 | `pnpm run start` | Roda o build (testar antes de deploy) |
 | `pnpm run lint` | ESLint |
 | `pnpm run format` | Prettier |
@@ -126,7 +129,7 @@ Aplicação disponível em `http://localhost:3000/[nome-app]/`.
 ### Testes
 | Comando | Descrição |
 |---|---|
-| `pnpm run test` | Testes unitários |
+| `[BACKEND_TEST_CMD]` | Testes unitários |
 | `pnpm run test:watch` | Modo watch |
 | `pnpm run test:cov` | Com cobertura |
 | `pnpm run test:e2e` | End-to-end |
@@ -134,9 +137,9 @@ Aplicação disponível em `http://localhost:3000/[nome-app]/`.
 ### Banco
 | Comando | Descrição |
 |---|---|
-| `pnpm run db:migrate` | Aplicar migrations pendentes |
+| `[BACKEND_MIGRATE_CMD]` | Aplicar migrations pendentes |
 | `pnpm run db:rollback` | Reverter última migration |
-| `pnpm run db:seed` | Popular dados iniciais (idempotente) |
+| `[BACKEND_SEED_CMD]` | Popular dados iniciais (idempotente) |
 | `pnpm run db:reset` | ⚠️ Apagar banco DEV e recriar do zero |
 
 ---

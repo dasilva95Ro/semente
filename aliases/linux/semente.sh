@@ -66,6 +66,93 @@ replace_in_file() {
     mv "$tmp" "$file"
 }
 
+# ─── Presets de backend ─────────────────────────────────────────────────────
+# PARIDADE: manter identico a aliases/windows/semente.ps1 (Select-Backend)
+
+choose_backend() {
+    echo ""
+    log "Backend do projeto:"
+    echo "  1) NestJS          5) Go"
+    echo "  2) Spring Boot     6) Ruby (Rails)"
+    echo "  3) FastAPI         7) R (Plumber)"
+    echo "  4) Express         8) Outro (digitar)"
+    while true; do
+        local choice
+        choice=$(ask "Escolha uma opcao (1-8)" "1")
+        case "$choice" in
+            1) BACKEND="NestJS + TypeORM"
+               BACKEND_INSTALL_CMD="pnpm install --frozen-lockfile"
+               BACKEND_DEV_CMD="pnpm run start:dev"
+               BACKEND_BUILD_CMD="pnpm run build"
+               BACKEND_TEST_CMD="pnpm run test"
+               BACKEND_MIGRATE_CMD="pnpm run db:migrate"
+               BACKEND_SEED_CMD="pnpm run db:seed"
+               break ;;
+            2) BACKEND="Spring Boot + JPA"
+               BACKEND_INSTALL_CMD="mvn dependency:go-offline"
+               BACKEND_DEV_CMD="mvn spring-boot:run"
+               BACKEND_BUILD_CMD="mvn clean package"
+               BACKEND_TEST_CMD="mvn test"
+               BACKEND_MIGRATE_CMD="mvn flyway:migrate"
+               BACKEND_SEED_CMD="A DEFINIR"
+               break ;;
+            3) BACKEND="FastAPI + SQLAlchemy"
+               BACKEND_INSTALL_CMD="pip install -e \".[dev]\""
+               BACKEND_DEV_CMD="uvicorn app.main:app --reload"
+               BACKEND_BUILD_CMD="A DEFINIR"
+               BACKEND_TEST_CMD="pytest"
+               BACKEND_MIGRATE_CMD="alembic upgrade head"
+               BACKEND_SEED_CMD="A DEFINIR"
+               break ;;
+            4) BACKEND="Express + Prisma"
+               BACKEND_INSTALL_CMD="pnpm install --frozen-lockfile"
+               BACKEND_DEV_CMD="pnpm run dev"
+               BACKEND_BUILD_CMD="pnpm run build"
+               BACKEND_TEST_CMD="pnpm run test"
+               BACKEND_MIGRATE_CMD="pnpm prisma migrate deploy"
+               BACKEND_SEED_CMD="pnpm prisma db seed"
+               break ;;
+            5) BACKEND="Go + sqlc/GORM"
+               BACKEND_INSTALL_CMD="go mod download"
+               BACKEND_DEV_CMD="go run ./cmd/server"
+               BACKEND_BUILD_CMD="go build ./..."
+               BACKEND_TEST_CMD="go test ./..."
+               BACKEND_MIGRATE_CMD="migrate -path db/migrations up"
+               BACKEND_SEED_CMD="go run ./cmd/seed"
+               break ;;
+            6) BACKEND="Ruby on Rails + ActiveRecord"
+               BACKEND_INSTALL_CMD="bundle install"
+               BACKEND_DEV_CMD="bin/rails server"
+               BACKEND_BUILD_CMD="A DEFINIR"
+               BACKEND_TEST_CMD="bin/rails test"
+               BACKEND_MIGRATE_CMD="bin/rails db:migrate"
+               BACKEND_SEED_CMD="bin/rails db:seed"
+               break ;;
+            7) BACKEND="R + Plumber"
+               BACKEND_INSTALL_CMD="Rscript -e 'renv::restore()'"
+               BACKEND_DEV_CMD="Rscript plumber.R"
+               BACKEND_BUILD_CMD="A DEFINIR"
+               BACKEND_TEST_CMD="Rscript -e 'testthat::test_dir(\"tests\")'"
+               BACKEND_MIGRATE_CMD="A DEFINIR"
+               BACKEND_SEED_CMD="A DEFINIR"
+               break ;;
+            8) BACKEND=""
+               while [ -z "$BACKEND" ]; do
+                   BACKEND=$(ask "Nome do backend/stack (ex: Elixir/Phoenix)")
+                   [ -z "$BACKEND" ] && err "Nome do backend e obrigatorio."
+               done
+               BACKEND_INSTALL_CMD="A DEFINIR"
+               BACKEND_DEV_CMD="A DEFINIR"
+               BACKEND_BUILD_CMD="A DEFINIR"
+               BACKEND_TEST_CMD="A DEFINIR"
+               BACKEND_MIGRATE_CMD="A DEFINIR"
+               BACKEND_SEED_CMD="A DEFINIR"
+               break ;;
+            *) warn "Opcao invalida." ;;
+        esac
+    done
+}
+
 # ─── Verificacoes iniciais ───────────────────────────────────────────────────
 
 echo ""
@@ -139,7 +226,7 @@ done
 SLUG_SUGERIDO=$(echo "$PROJECT_NAME" | tr '[:upper:]' '[:lower:]' | tr -s ' ' '-')
 PROJECT_SLUG=$(ask "Slug / path base" "$SLUG_SUGERIDO")
 DESCRIPTION=$(ask "Descricao curta do projeto" "A DEFINIR")
-BACKEND=$(ask "Backend (NestJS / Spring Boot / outro)" "NestJS")
+choose_backend
 
 echo ""
 log "Onde este projeto vai ficar hospedado?"
@@ -242,8 +329,13 @@ declare -A REPLACEMENTS=(
     ["[URL_DEV]"]="$URL_DEV"
     ["[URL_HML]"]="$URL_HML"
     ["[URL_PROD]"]="$URL_PROD"
-    ["[NestJS | Spring Boot | outro]"]="$BACKEND"
     ["[BACKEND]"]="$BACKEND"
+    ["[BACKEND_INSTALL_CMD]"]="$BACKEND_INSTALL_CMD"
+    ["[BACKEND_DEV_CMD]"]="$BACKEND_DEV_CMD"
+    ["[BACKEND_BUILD_CMD]"]="$BACKEND_BUILD_CMD"
+    ["[BACKEND_TEST_CMD]"]="$BACKEND_TEST_CMD"
+    ["[BACKEND_MIGRATE_CMD]"]="$BACKEND_MIGRATE_CMD"
+    ["[BACKEND_SEED_CMD]"]="$BACKEND_SEED_CMD"
     ["[PIPELINE_BADGE_URL]"]="$PIPELINE_BADGE_URL"
     ["[PIPELINE_LINK_URL]"]="$PIPELINE_LINK_URL"
     ["[CI_PLATFORM_LABEL]"]="$CI_PLATFORM_LABEL"

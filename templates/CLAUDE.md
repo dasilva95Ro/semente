@@ -14,7 +14,7 @@ conflito, a constituição prevalece sobre este arquivo.
 
 ## Stack
 - **Frontend**: Vite + React + TypeScript
-- **Backend**: [NestJS | Spring Boot | outro]
+- **Backend**: [BACKEND]
 - **Banco (prod)**: PostgreSQL
 - **Banco (dev)**: SQLite
 - **CI/CD**: [CI_PLATFORM_LABEL]
@@ -43,13 +43,13 @@ conflito, a constituição prevalece sobre este arquivo.
 - Preview do build: `npm run preview`
 
 ### Backend
-- Dev: `[npm run start:dev | mvn spring-boot:run]`
-- Build: `[npm run build | mvn clean package]`
-- Test: `[npm run test | mvn test]`
+- Dev: `[BACKEND_DEV_CMD]`
+- Build: `[BACKEND_BUILD_CMD]`
+- Test: `[BACKEND_TEST_CMD]`
 
 ### Banco de dados
-- Migrate: `[npm run db:migrate | mvn flyway:migrate]`
-- Seed dev: `[npm run db:seed]`
+- Migrate: `[BACKEND_MIGRATE_CMD]`
+- Seed dev: `[BACKEND_SEED_CMD]`
 
 ## Estrutura de pastas
 ### Frontend

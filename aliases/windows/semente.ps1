@@ -64,6 +64,97 @@ function Replace-InFile {
     Set-Content $FilePath -Value $content -Encoding UTF8 -NoNewline
 }
 
+# ─── Presets de backend ─────────────────────────────────────────────────────
+# PARIDADE: manter identico a aliases/linux/semente.sh (choose_backend)
+
+function Select-Backend {
+    Write-Host ""
+    Write-Host "[semente] Backend do projeto:" -ForegroundColor Green
+    Write-Host "  1) NestJS          5) Go"
+    Write-Host "  2) Spring Boot     6) Ruby (Rails)"
+    Write-Host "  3) FastAPI         7) R (Plumber)"
+    Write-Host "  4) Express         8) Outro (digitar)"
+    while ($true) {
+        $choice = Ask "Escolha uma opcao (1-8)" "1"
+        switch ($choice) {
+            "1" { return @{
+                    Name    = "NestJS + TypeORM"
+                    Install = "pnpm install --frozen-lockfile"
+                    Dev     = "pnpm run start:dev"
+                    Build   = "pnpm run build"
+                    Test    = "pnpm run test"
+                    Migrate = "pnpm run db:migrate"
+                    Seed    = "pnpm run db:seed" } }
+            "2" { return @{
+                    Name    = "Spring Boot + JPA"
+                    Install = "mvn dependency:go-offline"
+                    Dev     = "mvn spring-boot:run"
+                    Build   = "mvn clean package"
+                    Test    = "mvn test"
+                    Migrate = "mvn flyway:migrate"
+                    Seed    = "A DEFINIR" } }
+            "3" { return @{
+                    Name    = "FastAPI + SQLAlchemy"
+                    Install = 'pip install -e ".[dev]"'
+                    Dev     = "uvicorn app.main:app --reload"
+                    Build   = "A DEFINIR"
+                    Test    = "pytest"
+                    Migrate = "alembic upgrade head"
+                    Seed    = "A DEFINIR" } }
+            "4" { return @{
+                    Name    = "Express + Prisma"
+                    Install = "pnpm install --frozen-lockfile"
+                    Dev     = "pnpm run dev"
+                    Build   = "pnpm run build"
+                    Test    = "pnpm run test"
+                    Migrate = "pnpm prisma migrate deploy"
+                    Seed    = "pnpm prisma db seed" } }
+            "5" { return @{
+                    Name    = "Go + sqlc/GORM"
+                    Install = "go mod download"
+                    Dev     = "go run ./cmd/server"
+                    Build   = "go build ./..."
+                    Test    = "go test ./..."
+                    Migrate = "migrate -path db/migrations up"
+                    Seed    = "go run ./cmd/seed" } }
+            "6" { return @{
+                    Name    = "Ruby on Rails + ActiveRecord"
+                    Install = "bundle install"
+                    Dev     = "bin/rails server"
+                    Build   = "A DEFINIR"
+                    Test    = "bin/rails test"
+                    Migrate = "bin/rails db:migrate"
+                    Seed    = "bin/rails db:seed" } }
+            "7" { return @{
+                    Name    = "R + Plumber"
+                    Install = "Rscript -e 'renv::restore()'"
+                    Dev     = "Rscript plumber.R"
+                    Build   = "A DEFINIR"
+                    Test    = 'Rscript -e ''testthat::test_dir("tests")'''
+                    Migrate = "A DEFINIR"
+                    Seed    = "A DEFINIR" } }
+            "8" {
+                $name = ""
+                while ($name -eq "") {
+                    $name = Ask "Nome do backend/stack (ex: Elixir/Phoenix)"
+                    if ($name -eq "") {
+                        Write-Host "[semente] Nome do backend e obrigatorio." -ForegroundColor Red
+                    }
+                }
+                return @{
+                    Name    = $name
+                    Install = "A DEFINIR"
+                    Dev     = "A DEFINIR"
+                    Build   = "A DEFINIR"
+                    Test    = "A DEFINIR"
+                    Migrate = "A DEFINIR"
+                    Seed    = "A DEFINIR" }
+            }
+            default { Write-Host "[semente] Opcao invalida." -ForegroundColor Yellow }
+        }
+    }
+}
+
 # ─── Verificacoes iniciais ───────────────────────────────────────────────────
 
 Write-Header
@@ -139,7 +230,8 @@ while ($projectName -eq "") {
 $slugSugerido  = $projectName.ToLower() -replace "\s+", "-"
 $projectSlug   = Ask "Slug / path base" $slugSugerido
 $description   = Ask "Descricao curta do projeto" "A DEFINIR"
-$backend       = Ask "Backend (NestJS / Spring Boot / outro)" "NestJS"
+$backendPreset = Select-Backend
+$backend       = $backendPreset.Name
 
 Write-Host ""
 Write-Host "[semente] Onde este projeto vai ficar hospedado?" -ForegroundColor Green
@@ -246,8 +338,13 @@ $replacements = @{
     "[URL_DEV]"                      = $urlDev
     "[URL_HML]"                      = $urlHml
     "[URL_PROD]"                     = $urlProd
-    "[NestJS | Spring Boot | outro]" = $backend
     "[BACKEND]"                      = $backend
+    "[BACKEND_INSTALL_CMD]"          = $backendPreset.Install
+    "[BACKEND_DEV_CMD]"              = $backendPreset.Dev
+    "[BACKEND_BUILD_CMD]"            = $backendPreset.Build
+    "[BACKEND_TEST_CMD]"             = $backendPreset.Test
+    "[BACKEND_MIGRATE_CMD]"          = $backendPreset.Migrate
+    "[BACKEND_SEED_CMD]"             = $backendPreset.Seed
     "[PIPELINE_BADGE_URL]"           = $pipelineBadgeUrl
     "[PIPELINE_LINK_URL]"            = $pipelineLinkUrl
     "[CI_PLATFORM_LABEL]"            = $ciPlatformLabel
